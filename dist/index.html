@@ -300,7 +300,9 @@ const relics={
 }
 let chest,owned,iceReady
 function showChest(){
- panel('chest','<small>首领战利品</small><h2>'+chest.name+'的宝箱</h2><div class="treasure"><b>'+picture('lock')+'</b></div><p>'+chest.moves.map(k=>relics[k][1]).join('　/　')+'<br>随机获得一招，优先解锁新技能<br>'+(raid?.purse?'战场上有一个钱袋，走近可领 5,000 金币':'战场掉落一块肉、一个磁铁和价值 50 的大金币')+'</p><button onclick="openChest()">开启宝箱</button>')
+ let loot='战场掉落一块肉、一个磁铁和价值 50 的大金币'
+ if(extreme)loot=raid.purse?'战场上有一个钱袋，走近可领 5,000 金币':'战场掉落价值 50 的大金币'+raid.bossDrops.map(k=>k==='magnet'?'、磁铁':'、肉').join('')
+ panel('chest','<small>首领战利品</small><h2>'+chest.name+'的宝箱</h2><div class="treasure"><b>'+picture('lock')+'</b></div><p>'+chest.moves.map(k=>relics[k][1]).join('　/　')+'<br>随机获得一招，优先解锁新技能<br>'+loot+'</p><button onclick="openChest()">开启宝箱</button>')
 }
 function openChest(){
  if(mode!='chest'&&!(mode=='win'&&chest))return
@@ -315,6 +317,7 @@ function openChest(){
 }
 function claim(){if(mode!='loot')return;chest=null
  if(extreme&&raid.purse){p.inv=2;play();return}
+ if(extreme)beginSupplyWave()
  if(extreme&&raid.defeated===bossCount){raid.fusing=true;play();summon();return}
  if(cleared()){
  if(!coinsLeft){result();return}
@@ -574,10 +577,10 @@ function groundArt(o,t){
  if(o.k=='roots'||o.k=='tentacle')sprout(o,t)
 }
 
-function inferno(e,i){
- if(i!=1)fault(p,'pool',0,e,1.12,39)
- let a=angle(e,p),q={x:p.x,y:p.y}
- e.cast='lava'+i;e.warn=1.1
+function inferno(e,i,target=p){
+ if(i!=1)fault(target,'pool',0,e,1.12,39)
+ let a=angle(e,target),q={x:target.x,y:target.y}
+ if(!e.fusion){e.cast='lava'+i;e.warn=1.1}
  if(i==0)for(let j=0;j<4;j++)fault(q,'line',j*PI/2,e,1,180)
  if(i==1)for(let j=-1;j<=1;j++)fault(point(q,a+PI/2,j*92),'pool',0,e,1,40)
  if(i==2||i==9)for(let j=0;j<(i==9?2:1);j++)fault(point(e,a,j*165),'rim',0,e,1.25,100)
@@ -1776,22 +1779,48 @@ function finishSweep(){
 const randomMagnetLimit=5
 const crateWeights={coin:50,meat:20,magnet:20,bomb:10}
 let crates=[],crateCD=0,magnetsSpawned=0,magnetWave=null
+const supplyLife=20,supplyWarning=5
+// Track appearances, not the number still lying on the ground.
+function beginSupplyWave(){
+ raid.spent=new Set()
+ raid.waveStart=clock
+ raid.bossDrops=[]
+ crateCD=0;dropCD=15
+}
+function expireSupplies(){
+ const cutoff=clock-supplyLife+1e-8
+ drops=drops.filter(d=>d.born>cutoff)
+ // A homing shot can still be holding a reference to the crate.
+ for(let b of crates)if(b.born<=cutoff)b.h=0
+ crates=crates.filter(b=>b.h>0)
+}
+function supplyAlpha(item){
+ const warningAge=clock-item.born-(supplyLife-supplyWarning)
+ return !extreme||warningAge<0?1:.64+.36*Math.cos(T*2*warningAge)
+}
 function resetSupplies(){
  drops=[];dropCD=15;magnetsSpawned=0;magnetWave=null
  crates=[];crateCD=6
  placeCrate(point(p,PI*.14,166))
 }
 function availableDrop(kind){
+ if(extreme&&kind!=='coin'){
+ if(raid.spent.has(kind))return false
+ if(kind==='crate')return !arena&&!crates.some(b=>b.h>0)
+ if(drops.some(d=>d.kind===kind&&!d.used))return false
+ }
  if(kind==='magnet')return extreme||magnetsSpawned<randomMagnetLimit
  if(kind==='bomb')return !arena&&!boss&&!arrival&&!fall&&!chest&&(extreme||drops.filter(d=>d.kind==='bomb').length<2)
  if(kind==='meat')return extreme||drops.filter(d=>d.kind==='meat').length<5
  return kind==='coin'
 }
-function spawnItem(q,kind){
- if(!availableDrop(kind))return
- if(kind==='coin'){reward(q);return}
- if(kind==='magnet')magnetsSpawned++
- drops.push({x:q.x,y:q.y,kind,born:clock})
+function spawnItem(q,kind,royal=false){
+ if(!availableDrop(kind))return false
+ if(kind==='coin'){reward(q);return true}
+ if(extreme)raid.spent.add(kind)
+ if(kind==='magnet'&&!royal)magnetsSpawned++
+ drops.push({x:q.x,y:q.y,kind,born:clock,royal})
+ return true
 }
 // Keep five random magnets and reserve the other five for the campaign bosses.
 // Endless bosses always carry their own loot, even beyond the fifth wave.
@@ -1811,7 +1840,8 @@ function bossSupplies(e){
  q=point(e,a+side*1.22+turn,68)
  if(!drops.some(d=>D(q,d)<52)&&!crates.some(b=>b.h>0&&D(q,b)<50))break
  }
- drops.push({...q,kind,royal:true})
+ if(!extreme)drops.push({...q,kind,royal:true})
+ else if(spawnItem(q,kind,true))raid.bossDrops.push(kind)
  }
 }
 function rollCrate(roll=R()){
@@ -1821,7 +1851,11 @@ function rollCrate(roll=R()){
  return 'coin'
 }
 function placeCrate(q){
- crates.push({x:q.x,y:q.y,h:1,r:18,crate:true,seed:R()*T})
+ if(extreme){
+ if(!availableDrop('crate'))return
+ raid.spent.add('crate')
+ }
+ crates.push({x:q.x,y:q.y,h:1,r:18,crate:true,seed:R()*T,born:clock})
 }
 function accessibleCrate(b){
  return b.h>0&&(!arena||D(arena,b)<arena.r-20)
@@ -1862,20 +1896,14 @@ function replenish(dt){
  const keepRange=Math.max(820,Math.hypot(W,H)/2+220)
  // A limited magnet stays where it dropped even when the player leaves the area.
  drops=drops.filter(d=>(extreme||d.kind==='magnet'||D(p,d)<keepRange)&&(!arena||d.kind!=='bomb'))
- crates=crates.filter(b=>b.h>0&&D(p,b)<keepRange)
+ crates=crates.filter(b=>b.h>0&&(extreme||D(p,b)<keepRange))
  function free(q){
  return (!arena||D(q,arena)<arena.r-28)&&!drops.some(d=>D(d,q)<58)&&!crates.some(b=>D(b,q)<82)
  }
- if(extreme&&availableDrop('bomb')){
- // Each regular wave gets an early bomb even if the crate and supply rolls miss.
- if(raid.bombStage!==stage){
- raid.bombStage=stage;raid.bombCD=10;raid.firstBomb=true
+ if(extreme&&availableDrop('bomb')&&(clock-raid.waveStart>=10||count>=10)){
+ placeFieldBomb(free)
  }
- if((raid.bombCD-=dt)<=0||raid.firstBomb&&count>=10){
- if(placeFieldBomb(free)){raid.bombCD=30;raid.firstBomb=false}
- }
- }
- if((crateCD-=dt)<=0&&crates.length<4){
+ if(extreme?availableDrop('crate'):(crateCD-=dt)<=0&&crates.length<4){
  crateCD=9+R()*5
  for(let attempt=0;attempt<12;attempt++){
  let a=R()*T,edge=Math.min(W/2/Math.abs(Math.cos(a)),H/2/Math.abs(Math.sin(a)))
@@ -1897,6 +1925,7 @@ function replenish(dt){
  }
 }
 function supplies(dt){
+ if(extreme)expireSupplies()
  if(!afterBattle&&!raid?.purse&&!raid?.paid)replenish(dt)
  for(let d of drops){
  if(D(p,d)>32+10*bank.up[3]||d.used)continue
@@ -2065,7 +2094,7 @@ function badgeRow(keys,y){
 }
 function crateArt(b,t){
  if(Math.abs(b.x-p.x)>W/2+35||Math.abs(b.y-p.y)>H/2+35)return
- c.save();c.translate(b.x,b.y);c.lineJoin='round'
+ c.save();c.globalAlpha*=supplyAlpha(b);c.translate(b.x,b.y);c.lineJoin='round'
  c.beginPath();c.ellipse(1,16,26,7,0,0,T);c.fillStyle='#0b0b226b';c.fill()
  const ink='#351e27',shadow='#703613'
  pathShape([[-21,-15],[-15,-23],[15,-23],[21,-15],[21,17],[-21,17]],'#f4af4d',ink,2.6)
@@ -2146,6 +2175,7 @@ function magnetPull(t){
 function lootArt(t){
  for(let d of drops){
  if(Math.abs(d.x-p.x)>W/2+36||Math.abs(d.y-p.y)>H/2+36)continue
+ c.save();c.globalAlpha*=supplyAlpha(d)
  let y=d.y+3*Math.sin(t*4+d.x),mag=d.kind==='magnet',bomb=d.kind==='bomb'
  if(d.royal){
  ring(d.x,y,24,'#ffdb70',1.4,t*2,t*2+4.6)
@@ -2161,6 +2191,7 @@ function lootArt(t){
  box(d.x-35,y-51,70,22,'#381f17ee',8)
  label('清屏炸弹',d.x,y-40,14,'#ffdf96')
  }
+ c.restore()
  }
  magnetPull(t);lootSkillArt(t);coinOverlay(t);if(raid?.purse)purseArt(t);else coinGuide()
 }
@@ -2315,8 +2346,8 @@ function installMoves(){
  relics[k]=[group==lords?'炎':group==trees?'森':'科',group==lords?gifts[i]:b.titles[j],group==lords?['十字斩击','熔池持续灼烧','震荡近身敌群','风压弹开敌人','三道平行斩击','聚拢敌人','旋转切割','岩刺打击四个敌人','喷射七道火焰','连续引爆两名敌人'][i]:group==trees?'召唤首领花阵，延迟开花伤敌':'反向部署首领扫描矩阵，切割敌人',6+i%3]
  })
 }
-function pattern(e,i,friendly=false,world=e.realm){
- let q=friendly?en.find(m=>m.h>0):p
+function pattern(e,i,friendly=false,world=e.realm,target=p){
+ let q=friendly?en.find(m=>m.h>0):target
  if(!q)return
  let a=angle(e,q)
  let n=[5,6,5,4,6,2,3,7,6,8][i]
@@ -2477,7 +2508,21 @@ function bioOverlay(t){
  for(let o of objects)specialArt(o,t)
 }
 const basicRange=[285,275,245,280],magmaSeconds=3
-function goal(){return extreme?50+10*Math.min(4,Math.floor(raid.defeated/4)):Math.min(stage,5)*50}
+function goal(){return extreme?50+Math.min(100,2*(stage-1))+Math.floor((stage-1)/4):Math.min(stage,5)*50}
+// Count every completed wave, including the last wave of a full four-realm cycle.
+function waveHealth(){
+ const n=stage-1
+ return 1+n*(.17+.004*Math.min(n,20))
+}
+function waveDamage(){
+ const n=stage-1
+ return 1+.035*Math.min(20,n)+.015*Math.max(0,n-20)
+}
+function waveInterval(){
+ const n=stage-1
+ const opening=1.18-.006*Math.min(clock,60)
+ return Math.max(.19,opening/(1+n*(.18+.005*Math.min(n,20))))+.006*Math.max(0,en.length-32)
+}
 function starterRange(){
  return basicRange[extreme&&raid.starter<starters.length?raid.starter>>1:world]
 }
@@ -2670,6 +2715,7 @@ function shuffled(items){
 }
 function startCycle(){
  raid.cycle++
+ beginSupplyWave()
  raid.defeated=0
  raid.order=shuffled(realmSets.flatMap((group,realm)=>group.map(kind=>({kind,realm}))))
  raid.fusing=false;raid.purse=null;raid.paid=0
@@ -2753,36 +2799,47 @@ function initBoss(e){
  if(!raid.fusing){
  const {kind,realm}=raid.order.pop()
  e.kind=kind;e.realm=realm;e.warn=0
- e.h=e.max=Math.round((860+raid.defeated*255)*(1+.26*(raid.cycle-1)))
+ const n=stage-1
+ e.h=e.max=860+n*(265+3*Math.min(n,20))
  return
  }
  e.fusion=true;e.realm=0;e.r=46
- e.kind={name:fusionName,hint:'四境合击 · 留意双重预警',moves:fusionMoves.flat()}
- e.h=e.max=Math.round(16800*(1+.35*(raid.cycle-1)))
+ e.kind={name:fusionName,hint:'五招齐发 · 留意地面预警',moves:fusionMoves.flat()}
+ e.h=e.max=30000+12000*(raid.cycle-1)
  e.cd=.85;e.v=84;e.comboTime=0
 }
-// First ten turns use one move from each of the twenty bosses. The next ten use their other move.
+// One cast from each realm plus a fifth flanking cast. Only snow needs the boss's wind-up slot.
 function comboAt(turn){
- const i=Math.floor(turn/2)%5,second=Math.floor(turn/10)%2
- const x=i*2+second
- return turn%2?[fusionMoves[1][x],fusionMoves[3][x]]:[fusionMoves[0][x],fusionMoves[2][x]]
+ const i=turn%10,extra=1+turn%3
+ const moves=fusionMoves.map((list,realm)=>list[(i+2*realm)%list.length])
+ moves.push(fusionMoves[extra][(i+2*extra+5)%10])
+ return moves
 }
 function fusionTurn(e,a,d,dt){
  e.comboTime-=dt
  if(e.wind>0||e.dash>0)return false
- if(e.cast)return bossTurn(e,a,d,dt)
+ const cooldown=e.h<e.max*.5?3.15:3.9
+ if(e.cast){
+ const busy=bossTurn(e,a,d,dt)
+ if(!e.cast)e.cd=cooldown-e.duration
+ return busy
+ }
  if(e.cd>0)return false
  if(d>285){Object.assign(e,point(e,a,dt*212));return true}
- const [first,second]=comboAt(e.turn)
- e.pair=[first,second];e.comboTime=1.55
- const id=Number(second.slice(4))
- pattern(e,id,false,second.startsWith('wood')?2:3)
- if(first.startsWith('lava')){
- inferno(e,Number(first.slice(4)))
- e.cast=null;e.turn++;e.cd=e.h<e.max*.5?2.4:3.1
- return true
+ const moves=comboAt(e.turn)
+ if(moves[0]==='bats'&&(e.waves>=5||en.some(m=>m.minion&&m.h>0)))moves[0]='snow'
+ e.combo=moves;e.comboTime=1.65
+ // Start all five warnings on the same frame. Leave a path out of the overlapping zones.
+ const side=e.turn%2?1:-1
+ for(let j=1;j<moves.length;j++){
+ const k=moves[j],id=Number(k.slice(4))
+ const target=j===4?point(p,a+side*PI/2,124):j===3?point(p,a,-72):p
+ if(k.startsWith('lava'))inferno(e,id,target)
+ else pattern(e,id,false,k.startsWith('wood')?2:3,target)
  }
- return bossTurn(e,a,d,dt,first)
+ const busy=bossTurn(e,a,d,dt,moves[0])
+ e.cd=cooldown
+ return busy
 }
 function defeatRealmBoss(e){
  if(!e.fusion){raid.defeated++;return}
@@ -2962,7 +3019,7 @@ function start(isChallenge=false){extreme=false;challenge=isChallenge;enableAudi
 function stop(){
  if(mode==='pause'){play();return}
  if(mode!=='play')return
- const info=[pickupSummary(),extreme?extremeCaption()+'<br>四境补给不限量 · 首领战不出炸弹':'地图和木箱磁铁 '+magnetsSpawned+' / '+randomMagnetLimit+' · 首领每次必掉']
+ const info=[pickupSummary(),extreme?extremeCaption()+'<br>每轮木箱、肉、炸弹、磁铁各限 1 个<br>补给保留 20 秒，最后 5 秒闪烁<br>首领战不出炸弹':'地图和木箱磁铁 '+magnetsSpawned+' / '+randomMagnetLimit+' · 首领每次必掉']
  if(extreme)info.push('初始武器 · '+weaponName())
  if(p.goldWard)info.push('金币护盾 '+p.wardLayers+' / '+wardLimit(p.goldWard)+' 层'+(p.wardLayers<wardLimit(p.goldWard)?' · 蓄力 '+p.wardCredit+' / '+wardCost(p.goldWard):''))
  if(p.coinBlade)info.push('金币飞刃 · '+Math.floor(p.bladeCredit/bladeCost)+' 轮待发 · 蓄力 '+p.bladeCredit%bladeCost+'/'+bladeCost+'<br>敌人靠近后自动发射，不消耗钱包金币')
@@ -3104,7 +3161,17 @@ canvas.onpointermove=e=>{if(joy?.id==e.pointerId){joy.dx=e.clientX/z-joy.x;joy.d
 canvas.onlostpointercapture=()=>joy=null
 const types=[['',20,56,10],['',14,105,8],['',24,50,10],['',30,67,13],['',62,42,20],['',26,76,11],['',340,72,18],['',28,59,9],['',32,54,9],['',22,86,9],['',29,58,9],['',37,84,12],['',52,49,16]]
 const enemyLimit=50
-function add(k,at=null,realm=world){if(en.length>=enemyLimit&&en.filter(e=>e.h>0).length>=enemyLimit)return;let a=R()*T,r=Math.min(W/2/Math.abs(Math.cos(a)),H/2/Math.abs(Math.sin(a)))+24,b=k==6,h=b?640+310*(stage-1):types[k][1]*(1+(stage-1)*.16),e={...(at||point(p,a,r)),realm,stun:0,nextOrb:0,guard:k==12,small:!!at,k,r:b?33:k==4?22:16,h,max:h,v:types[k][2]*Math.min(1.38,1+.04*(stage-1)),slow:0,shot:1.7,cd:1.5,wind:0,dash:0,flash:0,seed:R()*6};if(at){e.h=e.max=8;e.r=10;e.v=118}if(realm){e.v*=1+realm*.052;e.h*=1+realm*.07;e.max=e.h;e.warn=0;e.guard=false;if(k>6)e.r=k==10||k==12?20:17}en.push(e);if(b){boss=e;e.waves=0;e.summonCD=3.5;e.turn=0;e.cd=1.1;initBoss(e);beep(130,.6)}}
+function add(k,at=null,realm=world){
+ if(en.length>=enemyLimit&&en.filter(e=>e.h>0).length>=enemyLimit)return
+ const a=R()*T,r=Math.min(W/2/Math.abs(Math.cos(a)),H/2/Math.abs(Math.sin(a)))+24,b=k==6
+ const health=extreme?waveHealth():1+(stage-1)*.16
+ const h=b?640+310*(stage-1):types[k][1]*health
+ let e={...(at||point(p,a,r)),realm,stun:0,nextOrb:0,guard:k==12,small:!!at,k,r:b?33:k==4?22:16,h,max:h,v:types[k][2]*Math.min(1.38,1+.04*(stage-1)),slow:0,shot:1.7,cd:1.5,wind:0,dash:0,flash:0,seed:R()*6}
+ if(at){e.h=e.max=8*(extreme?health:1);e.r=10;e.v=118}
+ if(realm){e.v*=1+realm*.052;e.h*=1+realm*.07;e.max=e.h;e.warn=0;e.guard=false;if(k>6)e.r=k==10||k==12?20:17}
+ en.push(e)
+ if(b){boss=e;e.waves=0;e.summonCD=3.5;e.turn=0;e.cd=1.1;initBoss(e);beep(130,.6)}
+}
 function effect(q,color,r=26,to=null){fx.push({x:q.x,y:q.y,color,r,to,t:.32})}
 function hit(e,n){if(e.h<=0)return;if(e.crate){if(n>0)breakCrate(e);return}n*=1+.05*bank.up[1];if((extreme||world==1)&&p.finish&&e.h<(.25+.05*p.finish)*e.max){
  n*=1+.35*p.finish
@@ -3116,7 +3183,7 @@ else if(!boss&&!chest&&!arrival&&++count>=goal())summon()}
 function hurt(n){if(p.inv>0)return;if(iceReady){iceReady=false;p.inv=.85;blast(p,115,18,"#99ecff",.5);return}if(guard){sound('shield');guard=false;p.inv=p.shield==5?2:.7;if(p.shield>=3)blast(p,137,5,'#afffff',.65);effect(p,'#8fffee',165);for(let s of shots)if(s.k==2&&D(p,s)<(p.shield>=4?2000:p.shield>=2?260:165)){s.k=1;s.dx*=-2;s.dy*=-2}return}if(p.wardLayers>0){
  p.wardLayers--;p.wardBlock=clock+.6;p.inv=.8;effect(p,'#ffda65',68);sound('shield');return
 }
-p.hp-=Math.max(3,n-p.armor+(extreme?3:world));if(extreme||world==1)p.counter=1;p.inv=p.armor>=2?1.12:.82;if(p.armor>=3)blast(p,p.armor>=4?133:82,10,'#9dfaff');if(p.armor==5)shots=shots.filter(s=>s.k!=2);beep(110,.16);effect(p,'#ff6363',34)}
+p.hp-=Math.max(3,(extreme?(n+3)*waveDamage():n+world)-p.armor);if(extreme||world==1)p.counter=1;p.inv=p.armor>=2?1.12:.82;if(p.armor>=3)blast(p,p.armor>=4?133:82,10,'#9dfaff');if(p.armor==5)shots=shots.filter(s=>s.k!=2);beep(110,.16);effect(p,'#ff6363',34)}
 function fire(q,a,k,n){let v=[465,342,146,380][k];shots.push({x:q.x,y:q.y,dx:v*Math.cos(a),dy:v*Math.sin(a),k,n,origin:k<2?{x:q.x,y:q.y}:null,ttl:k==2?3.6:2,seen:new Set()})}
 function advanceObjects(dt,near){
  for(let o of objects){
@@ -3183,7 +3250,7 @@ if(arrival>0){
  return
 }
 if(!afterBattle)clock+=dt;p.inv-=dt;webbed=Math.max(0,webbed-dt)
-if(p.burning>0){p.burning-=dt;if(p.burning<=0&&!cleared()&&p.inv<=0){p.hp-=2;effect(p,'#ff772d',22)}}
+if(p.burning>0){p.burning-=dt;if(p.burning<=0&&!cleared()&&p.inv<=0){p.hp-=2*(extreme?waveDamage():1);effect(p,'#ff772d',22)}}
 let x=(keys.d||keys.arrowright||0)-(keys.a||keys.arrowleft||0),y=(keys.s||keys.arrowdown||0)-(keys.w||keys.arrowup||0)
 if(joy){x=joy.dx/34;y=joy.dy/34}
 p.moving=Math.hypot(x,y)>.1;if(Math.abs(x)>.1)p.face=Math.sign(x);let v=dt*165*(webbed>0?.62:1)*(1+.09*p.speed+.03*bank.up[2])/Math.max(1,Math.hypot(x,y));if(extreme||world==1)p.lastPos={x:p.x,y:p.y};p.x+=x*v;p.y+=y*v;fence(p)
@@ -3199,9 +3266,9 @@ if(boss&&!boss.kind.moves.includes('bats')&&(boss.summonCD-=dt)<=0)reinforcement
 if(!arena&&(spawn-=dt)<=0&&en.length<enemyLimit){
 if(extreme){
  // A single starter needs time to earn the first skill cards. Increase pressure after each boss.
- spawn=Math.max(.29,1.18-.006*Math.min(clock,60)-.105*(stage-1))+.009*Math.max(0,en.length-32)
+ spawn=waveInterval()
  spawnMixed()
- if(stage>2&&en.length<enemyLimit&&R()<.28)spawnMixed()
+ if(stage>1&&en.length<enemyLimit&&R()<Math.min(.85,.045*(stage-1)))spawnMixed()
 }else{
 spawn=(Math.max(.34,.78-clock*.003-(stage-1)*.035)+Math.max(0,en.length-32)*.009)*(1-world*.045)
 let roster=world?[0,7,1,8,2,9,3,10,4,11,5,12]:[0,1,2,3,7,4,9,5,10,11,8,12],n=Math.min(roster.length,1+Math.floor(clock/2.4));add(roster[clock<29&&R()<.38?n-1:Math.floor(R()*n)])
@@ -3608,11 +3675,15 @@ box(272,14,76,48,'#071f39df',10);label(extreme?'极限无尽':challenge?'闯关'
 label(extreme?raid.fusing?'融合首领':raid.defeated+'/'+bossCount+' 首领':'首领 '+(stage-1)+(challenge?'/5':''),310,48,13)
 label('击败 '+kills,221,28,16);label(extreme&&(raid.paid||raid.purse)?'本轮完成':afterBattle?'已通关':arrival?'首领降临':boss?'召唤 '+boss.waves+'/5':count+' / '+goal(),221,49,13,'#ffd970')
 if(boss){let move=boss.wind>0||boss.dash>0?'rush':boss.cast
-box(W*.18,68,W*.64,65,'#081d36dc',12)
+box(W*.18,68,W*.64,boss.fusion?80:65,'#081d36dc',12)
 label(bossHeading(),W/2,82,15)
 bar(W*.2,94,W*.6,10,boss.h/boss.max,'#ff576b')
-label(boss.comboTime>0?boss.pair.map(k=>moveNames[k]).join(' + '):move?'预警 · '+moveNames[move]:boss.kind.hint,W/2,117,13,move||boss.comboTime>0?'#ffaf87':'#ffdf86')}
-let cy=boss?149:81;box(12,cy-12,107,24,'#071f39df',10);coinArt(26,cy,9);label(amount(bank.coins),76,cy,13,'#ffdb74');skillHUD(cy);badgeRow(Object.keys(owned),H-83)
+if(boss.comboTime>0){
+ const names=boss.combo.map(k=>moveNames[k])
+ label(names.slice(0,3).join(' · '),W/2,116,13,'#ffbd96')
+ label(names.slice(3).join(' · '),W/2,135,13,'#ffe88a')
+}else label(move?'预警 · '+moveNames[move]:boss.kind.hint,W/2,boss.fusion?125:117,13,move?'#ffaf87':'#ffdf86')}
+let cy=boss?.fusion?164:boss?149:81;box(12,cy-12,107,24,'#071f39df',10);coinArt(26,cy,9);label(amount(bank.coins),76,cy,13,'#ffdb74');skillHUD(cy);badgeRow(Object.keys(owned),H-83)
 if(raid?.purse||raid?.paid){
  box(W/2-134,102,268,34,'#241534ef',12)
  label(extremeCaption(),W/2,119,14,'#ffe188')
