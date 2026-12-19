@@ -118,7 +118,7 @@ if(k=='decoy')obj(k,p,3+.5*u)
 function orbAngles(){let n=2+Math.floor((p.orbit-1)/2);return Array.from({length:n},(_,i)=>i*T/n)}
 function skills(dt,near){
 runRelics(dt,near);if(stasis>0&&stasis<=dt&&p.time>=4)blast(p,p.time==5?Math.hypot(W,H):135,17,'#aaffff')
-if(p.speed>=2&&p.moving&&(p.track=(p.track||0)-dt)<=0){p.track=.18;obj('track',p,p.speed>=3?2:1,{r:p.speed>=4?36:20})}stasis-=dt;webbed-=dt
+if(p.speed>=2&&p.moving&&(p.track=(p.track||0)-dt)<=0){p.track=.18;obj('track',p,p.speed>=3?2:1,{r:p.speed>=4?36:20})}stasis-=dt
 for(let [,,,k,,cd] of active)if(p[k]&&k!='orbit'&&(timers[k]-=dt)<=0&&near.length){cast(k,near[0]);timers[k]=k=='shield'?14-1.5*(p.shield-1):cd}
 if(p.orbit)for(let i of orbAngles()){let q=point(p,clock*(p.orbit>=2?4:3)+i,p.orbit>=4?84:63);smashAround(q,10);for(let e of near)if(D(e,q)<e.r+10&&clock>e.nextOrb){sound("orbit");hit(e,7+2*p.orbit);e.nextOrb=clock+.65}}
 for(let o of objects){
@@ -132,7 +132,7 @@ if(o.k=='mine'&&near.some(e=>D(o,e)<(p.mine>=4?65:38))){o.t=0;sound('smash');let
 if(o.k=='toy'&&(o.cd-=dt)<=0){let e=near.filter(e=>D(o,e)<(p.toy>=4?400:300)).sort((a,b)=>D(a,o)-D(b,o))[0];if(e){o.cd=p.toy>=2?.55:.72;effect(o,'#fbbdfa',9,e);sound("spark");hit(e,7+2*p.toy)}}
 if(o.k=='meteor'&&o.t<=0){sound('smash');let r=87+7*p.meteor;smashAround(o,r);effect(o,'#ff9359',r);for(let e of near)if(D(e,o)<r){hit(e,22+6*p.meteor);if(p.meteor>=4&&e!=boss)e.stun=.7}}
 if(o.k=='cocoa'&&p.cocoa>=4&&D(o,p)<165)Object.assign(o,point(o,angle(o,p),Math.min(D(o,p),dt*228)));if(o.k=='cocoa'&&D(o,p)<(p.cocoa>=2?49:29)&&(p.hp<p.max||p.cocoa==5)){if(p.cocoa==5)guard=true;p.hp=Math.min(p.hp+6+3*p.cocoa,p.max);o.t=0;effect(p,'#57ffb1')}
-if(o.k=='web'&&D(o,p)<48&&o.age>.65)webbed=.28
+if(o.k=='web'&&D(o,p)<48&&o.age>.65)applySlow(.28)
 if(o.k=='strike'&&o.t<=0&&o.owner.h>0){Object.assign(o.owner,{x:o.x,y:o.y});effect(o,'#ff695f',58);if(D(o,p)<58)hurt(15)}
 }
 passiveFX(dt);objects=objects.filter(o=>o.t>0)
@@ -284,7 +284,7 @@ function openChest(){
 function claim(){if(mode!='loot')return;chest=null;if(cleared()){
  if(!coinsLeft){result();return}
  afterBattle=true;drops=drops.filter(d=>d.kind==='magnet'||d.royal);crates=[];fx=[];p.inv=0;guard=iceReady=false;play();return
-}p.inv=1;play();upgrade()}
+}p.inv=Math.max(1,p.inv);play();upgrade()}
 function cooldown(k){return relics[k][3]*(1-.085*(owned[k]-1))}
 function blast(q,r,n,color,stun=0){
  if(n>0)smashAround(q,r)
@@ -356,13 +356,16 @@ function cut(q,a,len,w,damage){
 function fault(q,k,a,owner,time,r){
  obj('hazard',q,time,{id:k,a,owner,life:time,r})
 }
+function applySlow(seconds){
+ if(clock>=p.cleanUntil)webbed=Math.max(seconds,webbed)
+}
 function residue(o,dt){
  if(o.owner?.h<=0){o.t=0;return}
  let d=D(o,p)
- if(o.k=='roots'&&d<o.r){webbed=.23;if(o.age<.55)hurt(7)}
+ if(o.k=='roots'&&d<o.r){applySlow(.23);if(o.age<.55)hurt(7)}
  if(o.k=='acid'&&d<o.r)hurt(5)
- if(o.k=='tentacle'&&d<o.r){webbed=.36;hurt(9)}
- if(o.k=='pool'&&d<o.r&&p.inv<=0){hurt(7);p.burning=1.26}
+ if(o.k=='tentacle'&&d<o.r){applySlow(.36);hurt(9)}
+ if(o.k=='pool'&&d<o.r&&p.inv<=0){let hp=p.hp;hurt(7);if(hp>p.hp&&clock>=p.cleanUntil)p.burning=1.26}
 }
 function shading(x,y,r,colors){
  const g=c.createRadialGradient(x,y,0,x,y,r)
@@ -1499,11 +1502,11 @@ const sharedCards=[
  ['刃','金币飞刃','','coinBlade']
 ]
 const sharedTips={
- fieldBoost:n=>'吸金半径'+(n===5?'翻倍':'增加 '+fieldBonus[n]+'%')+'，达到 '+magnetReach(bank.up[3],n)+'（含永久强化）',
- coinBag:n=>(n===5?'一次吸取范围内全部金币':'每批吸取 '+magnetBatch(bank.up[3],n)+' 枚金币')+'，间隔 '+pullInterval(n)+' 秒',
- goldWard:n=>'每拾取 '+wardCost(n)+' 金币抵挡一次攻击'+(n===5?'，可叠两层':'，最多一层'),
+ fieldBoost:n=>'常驻 · 吸金半径'+(n===5?'翻倍':'增加 '+fieldBonus[n]+'%')+'，达到 '+magnetReach(bank.up[3],n)+'（含永久强化）',
+ coinBag:n=>'常驻 · '+(n===5?'一次吸取范围内全部金币':'每批吸取 '+magnetBatch(bank.up[3],n)+' 枚金币')+'，间隔 '+pullInterval(n)+' 秒',
+ goldWard:n=>'每捡到 '+wardCost(n)+' 金币抵挡一次攻击'+(n===5?'，可叠两层':'，最多一层'),
  rations:n=>'吃肉恢复 '+meatPercent(n)+'% 生命'+(n>=3?'，清除灼烧和减速':'')+(n===5?'，无敌 2 秒':''),
- coinBlade:n=>'每攒满 '+bladeCost+' 金币发射 '+n+' 枚追踪飞刃'+(n>=3?'，眩晕小怪':'')+(n===5?'，命中爆炸':'')
+ coinBlade:n=>'每拾取 '+bladeCost+' 金币，近敌时自动发射 '+n+' 枚飞刃'+(n>=3?'，眩晕小怪':'')+(n===5?'，命中爆炸':'')
 }
 function chargeLootSkills(value){
  if(p.goldWard&&p.wardLayers<wardLimit(p.goldWard)){
@@ -1511,30 +1514,36 @@ function chargeLootSkills(value){
  p.wardCredit+=value
  if(p.wardCredit>=cost){
  p.wardLayers=Math.min(wardLimit(p.goldWard),p.wardLayers+Math.floor(p.wardCredit/cost))
- p.wardCredit=p.wardLayers===wardLimit(p.goldWard)?0:p.wardCredit%cost
+ p.wardCredit%=cost
  effect(p,'#ffda65',48);sound('shield')
  }
  }
- if(p.coinBlade)p.bladeCredit=Math.min(bladeCost,p.bladeCredit+value)
+ if(p.coinBlade)p.bladeCredit+=value
 }
 function bladeStep(dt,near){
  const rank=p.coinBlade
  if(!rank)return
  const targets=near.filter(e=>D(p,e)<=310)
- if(targets.length&&p.bladeCredit>=bladeCost){
- p.bladeCredit=0;sound('goldFan')
+ // A bulk pickup can fund several volleys. Spend each charge only on first impact.
+ p.bladeCD=Math.max(0,p.bladeCD-dt)
+ if(!p.bladeCD&&!p.blades.length&&targets.length&&p.bladeCredit>=bladeCost){
+ p.bladeCD=.72;sound('goldFan')
+ const volley={spent:false}
  for(let i=0;i<rank;i++){
  let target=targets[i%targets.length],a=angle(p,target)+(i-(rank-1)/2)*.85
- p.blades.push({...point(p,a,22),target,a,life:1})
+ p.blades.push({...point(p,a,30),target,a,life:1.35,volley})
  }
  }
  for(let b of p.blades){
  if(b.target.h<=0)b.target=targets.find(m=>m.h>0)
  if(!b.target){b.life=0;continue}
- b.life-=dt;b.a=angle(b,b.target)
+ b.life-=dt
+ if(b.life>1.26)continue
+ b.a=angle(b,b.target)
  Object.assign(b,point(b,b.a,Math.min(D(b,b.target),dt*450)))
  if(D(b,b.target)>b.target.r+8)continue
  b.life=0
+ if(!b.volley.spent){p.bladeCredit-=bladeCost;b.volley.spent=true}
  const e=b.target
  if(rank>=3&&e!==boss)e.stun=Math.max(e.stun,.45)
  hit(e,12+rank*2);effect(b,'#ffcb44',23)
@@ -1542,7 +1551,40 @@ function bladeStep(dt,near){
  }
  p.blades=p.blades.filter(b=>b.life>0)
 }
+function bladeStatus(){
+ const ready=Math.floor(p.bladeCredit/bladeCost)
+ if(p.blades.length)return '发射中'
+ return ready?'待发 ×'+ready:p.bladeCredit+'/'+bladeCost
+}
+function skillHUD(y){
+ if(afterBattle)return
+ let x=125
+ function pill(text,col,fill){
+ box(x,y-12,105,24,'#071f39ed',10)
+ if(fill>0)box(x+8,y+8,89*Math.min(1,fill),2,col,1)
+ label(text,x+52,y-1,13,col);x+=111
+ }
+ if(p.coinBlade)pill('飞刃 '+bladeStatus(),'#ffdd77',p.bladeCredit/bladeCost)
+ if(p.goldWard){
+ let cost=wardCost(p.goldWard),full=p.wardLayers>=wardLimit(p.goldWard)
+ let status=p.wardBlock>clock?'已格挡':p.wardLayers?p.wardLayers+' 层':p.wardCredit+'/'+cost
+ pill('护盾 '+status,'#a2f7ff',full?1:p.wardCredit/cost)
+ }
+}
 function lootSkillArt(t){
+ if(p.magnetFlash>clock){
+ let f=(p.magnetFlash-clock)/.38,r=magnetReach(bank.up[3],p.fieldBoost)
+ c.save();c.globalAlpha=.38*f
+ ring(p.x,p.y,r,'#77f4fc',1.5)
+ for(let j=0;j<6;j++)ring(p.x,p.y,r*(.55+.45*f),'#ffe8a3',2,j*T/6+t,j*T/6+t+.32)
+ c.restore()
+ }
+ if(p.foodUntil>clock){
+ let y=p.y+44+(p.foodUntil-clock)*10
+ box(p.x-43,y-11,86,22,'#052d2ee0',10)
+ label(p.foodHeal?'口粮 +'+p.foodHeal:'口粮净化',p.x,y,13,'#a5ffb3')
+ }
+
  if(p.goldWard){
  for(let j=0;j<p.wardLayers;j++){
  const r=33+j*6
@@ -1611,7 +1653,10 @@ function updateCoins(dt,collect=true){
  tile.delete(q);if(!tile.size)coinTiles.delete(q.tile)
  q.progress=0;q.duration=.13+D(q,p)/1400;flyingCoins.push(q)
  }
- if(close.length)pullDelay=pullInterval(p.coinBag)
+ if(close.length){
+ pullDelay=pullInterval(p.coinBag)
+ if(p.fieldBoost||p.coinBag)p.magnetFlash=clock+.38
+ }
  }
  let amountPicked=0,royal=false
  let remaining=0
@@ -1825,9 +1870,11 @@ function supplies(dt){
  d.used=true;sound('burst');effect(p,'#ffe389',Math.hypot(W,H)*.55)
  let visible=e=>e.h>0&&e!==boss&&Math.abs(e.x-p.x)<=W/2+e.r&&Math.abs(e.y-p.y)<=H/2+e.r
  for(let e of en.filter(visible)){e.guard=false;e.small=true;hit(e,e.h+1)}
- }else if(p.hp<p.max){
+ }else if(p.hp<p.max||p.rations>=3&&(webbed>0||p.burning>0)){
+ const before=p.hp
  d.used=true;p.hp=Math.min(p.max,p.hp+p.max*meatPercent(p.rations)/100)
- if(p.rations>=3){p.burning=0;webbed=0}
+ if(p.rations){p.foodHeal=Math.ceil(p.hp)-Math.ceil(before);p.foodUntil=clock+1.1}
+ if(p.rations>=3){p.burning=0;webbed=0;p.cleanUntil=clock+(p.rations===5?2:.8)}
  if(p.rations===5)p.inv=Math.max(p.inv,2)
  effect(p,'#92ff99',48);sound('heal')
  }}
@@ -2389,7 +2436,7 @@ const basicRange=[285,275,245,280],magmaSeconds=3
 function goal(){return Math.min(stage,5)*50}
 function inReach(m,origin=p,r=basicRange[world]){return m.h>0&&D(origin,m)<=r}
 function clearField(){
- p.blades=[];ammo=[]
+ p.blades=[];p.bladeCD=0;ammo=[]
  for(let m of en)m.h=0
  en=[];shots=[];objects=[];rivers=[];webbed=stasis=0;p.burning=0;spawn=.5
 }
@@ -2573,7 +2620,7 @@ function bioDraw(t,home){
 }
 
 installMoves()
-function reset(){resetCoins();earned=0;coinFX=[];ammo=[];arena=fall=null;arrival=0;rivers=[];lastSound={};nextBeat=beatNo=0;chest=null;owned={};iceReady=false;bag=[];p={x:0,y:0,hp:100+10*bank.up[0],max:100+10*bank.up[0],bonus:10*bank.up[0],autoCD:0,autoRounds:0,protect:0,inv:0,star:0,throw:0,snow:0,pulse:3,bolt:2,damage:0,rate:0,spread:0,pierce:0,blast:0,freeze:0,speed:0,ring:0,light:0,heal:0,armor:0,wardCredit:0,wardLayers:0,bladeCredit:0,blades:[]};for(let a of sharedCards)p[a[3]]=0;objects=[];timers={};stasis=webbed=0;guard=false;for(let a of active){p[a[3]]=0;timers[a[3]]=.3}for(let j=0;j<10;j++)p["w"+j]=0;if(world){for(let a of stock()){p[a[3]]=0;timers[a[3]]=0}p.flowers=p.round=p.drone=0;if(world==1)setupLava()}stage=level=1;kills=count=xp=clock=0;need=5;spawn=.2;boss=joy=null;en=[];shots=[];fx=[];resetSupplies()}
+function reset(){resetCoins();earned=0;coinFX=[];ammo=[];arena=fall=null;arrival=0;rivers=[];lastSound={};nextBeat=beatNo=0;chest=null;owned={};iceReady=false;bag=[];p={x:0,y:0,hp:100+10*bank.up[0],max:100+10*bank.up[0],bonus:10*bank.up[0],autoCD:0,autoRounds:0,protect:0,inv:0,star:0,throw:0,snow:0,pulse:3,bolt:2,damage:0,rate:0,spread:0,pierce:0,blast:0,freeze:0,speed:0,ring:0,light:0,heal:0,armor:0,wardCredit:0,wardLayers:0,bladeCredit:0,bladeCD:0,blades:[],cleanUntil:0,foodUntil:0,magnetFlash:0,wardBlock:0};for(let a of sharedCards)p[a[3]]=0;objects=[];timers={};stasis=webbed=0;guard=false;for(let a of active){p[a[3]]=0;timers[a[3]]=.3}for(let j=0;j<10;j++)p["w"+j]=0;if(world){for(let a of stock()){p[a[3]]=0;timers[a[3]]=0}p.flowers=p.round=p.drone=0;if(world==1)setupLava()}stage=level=1;kills=count=xp=clock=0;need=5;spawn=.2;boss=joy=null;en=[];shots=[];fx=[];resetSupplies()}
 reset()
 function panel(m,html){mode=m;joy=null;keys={};ui.id=m=='home'?'cover':'';ui.innerHTML=html+(['home','pause'].includes(m)?controls():'');syncVolume();pause.hidden=m!='play';document.querySelector('#settle').hidden=!(m=='play'&&afterBattle)}
 function play(){if(audio?.state==="suspended")audio.resume();panel('play','')}
@@ -2589,7 +2636,8 @@ function stop(){
  if(mode!=='play')return
  const info=[pickupSummary(),'地图和木箱磁铁 '+magnetsSpawned+' / '+randomMagnetLimit+' · 首领每次必掉']
  if(p.goldWard)info.push('金币护盾 '+p.wardLayers+' / '+wardLimit(p.goldWard)+' 层'+(p.wardLayers<wardLimit(p.goldWard)?' · 蓄力 '+p.wardCredit+' / '+wardCost(p.goldWard):''))
- if(p.coinBlade)info.push('金币飞刃 · 蓄力 '+p.bladeCredit+' / '+bladeCost)
+ if(p.coinBlade)info.push('金币飞刃 · '+Math.floor(p.bladeCredit/bladeCost)+' 轮待发 · 蓄力 '+p.bladeCredit%bladeCost+'/'+bladeCost+'<br>敌人靠近后自动发射，不消耗钱包金币')
+ if(p.rations)info.push('野战口粮 · 吃肉恢复 '+meatPercent(p.rations)+'% 生命')
  const skills=deck().filter(a=>rank(a[3])).map(a=>a[1]+' '+stars(rank(a[3])))
  panel('pause','<h2>休息一下</h2><p>'+info.join('<br>')+'</p><p style="max-height:33vh;overflow:auto;touch-action:pan-y">'+skills.join('<br>')+'</p><button onclick="play()">继续战斗</button><button class="back" onclick="quitRun()">退出本局</button>')
 }
@@ -2720,7 +2768,7 @@ function upgrade(){
  panel('pick',html)
 }
 
-function choose(k){if(mode!='pick'||!deck().some(a=>a[3]===k)||rank(k)>=5)return;sound(k in sounds?k:'spark');if(k=='max'){p.max+=15;p.hp=Math.min(p.max,p.hp+30)}else if(k=='cake')p.hp=Math.min(p.max,p.hp+25);else p[slot(k)]++;if(k==='goldWard')chargeLootSkills(0);if(k==='fieldBoost')effect(p,'#65eaff',magnetReach(bank.up[3],p.fieldBoost));if(k=='shield')timers[k]=Math.min(timers[k],14-1.5*(p.shield-1));if(rank('max')>=2){shots=shots.filter(s=>s.k!=2);if(rank('max')>=3)guard=true;if(rank('max')>=4)blast(p,156,19,'#fcdda1');if(rank('max')==5)p.hp=p.max}p.inv=.8;play();upgrade()}
+function choose(k){if(mode!='pick'||!deck().some(a=>a[3]===k)||rank(k)>=5)return;sound(k in sounds?k:'spark');if(k=='max'){p.max+=15;p.hp=Math.min(p.max,p.hp+30)}else if(k=='cake')p.hp=Math.min(p.max,p.hp+25);else p[slot(k)]++;if(k==='goldWard')chargeLootSkills(0);if(k==='fieldBoost')effect(p,'#65eaff',magnetReach(bank.up[3],p.fieldBoost));if(k=='shield')timers[k]=Math.min(timers[k],14-1.5*(p.shield-1));if(rank('max')>=2){shots=shots.filter(s=>s.k!=2);if(rank('max')>=3)guard=true;if(rank('max')>=4)blast(p,156,19,'#fcdda1');if(rank('max')==5)p.hp=p.max}p.inv=Math.max(.8,p.inv);play();upgrade()}
 onkeydown=e=>{keys[e.key.toLowerCase()]=1;if(e.repeat)return;if(mode=='home'&&['ArrowLeft','ArrowRight'].includes(e.key)){changeMap(e.key=='ArrowLeft'?-1:1);return}if(e.key=='Escape')stop();if(e.key=='Enter'&&afterBattle&&mode=='play'){finishSweep();return}if(e.key=='Enter'&&mode=='chest')openChest();else if(e.key=='Enter'&&mode=='loot')claim();if(mode=='pick')ui.querySelectorAll('button')[+e.key-1]?.click()};onkeyup=e=>delete keys[e.key.toLowerCase()]
 canvas.onpointerdown=e=>{if(mode!='play')return;canvas.setPointerCapture(e.pointerId);joy={x:e.clientX/z,y:e.clientY/z,dx:0,dy:0,id:e.pointerId}}
 canvas.onpointermove=e=>{if(joy?.id==e.pointerId){joy.dx=e.clientX/z-joy.x;joy.dy=e.clientY/z-joy.y}}
@@ -2733,11 +2781,11 @@ function hit(e,n){if(e.h<=0)return;if(e.crate){if(n>0)breakCrate(e);return}n*=1+
  n*=1+.35*p.finish
  if(p.finish>=3&&!e.branded){e.branded=true;effect(e,'#ff7439',34);if(e!=boss)e.stun=.42}
  if(p.finish==5&&e!=boss&&n>=e.h)pulseLater(e,65,8,'#ff7033')
- };if(e.guard){e.guard=false;effect(e,'#80dcff');return}e.h-=n;e.flash=.115;sound(e.h<=0?'smash':'pop');if(e.h>0)return;effect(e,'#ffdf76',38);if(!world&&e.k==9&&!e.small)for(let side of [-1,1])add(9,point(e,side*PI/2,25));kills++;xp++;reward(e);if(alt())p.autoCD-=.012*p.w7;if(world==1&&p.ruby&&kills%(9-p.ruby)==0){p.hp=Math.min(p.max,p.hp+p.ruby*3);if(p.ruby==5)p.inv=.55}if(p.heal&&kills%(11-p.heal)==0){sound('heal');if(p.heal==5)guard=true}if(p.heal&&kills%(11-p.heal)==0)p.hp=Math.min(p.max,p.hp+(p.heal?2+2*p.heal:0))
+ };if(e.guard){e.guard=false;effect(e,'#80dcff');return}e.h-=n;e.flash=.115;sound(e.h<=0?'smash':'pop');if(e.h>0)return;effect(e,'#ffdf76',38);if(!world&&e.k==9&&!e.small)for(let side of [-1,1])add(9,point(e,side*PI/2,25));kills++;xp++;reward(e);if(alt())p.autoCD-=.012*p.w7;if(world==1&&p.ruby&&kills%(9-p.ruby)==0){p.hp=Math.min(p.max,p.hp+p.ruby*3);if(p.ruby==5)p.inv=Math.max(.55,p.inv)}if(p.heal&&kills%(11-p.heal)==0){sound('heal');if(p.heal==5)guard=true}if(p.heal&&kills%(11-p.heal)==0)p.hp=Math.min(p.max,p.hp+(p.heal?2+2*p.heal:0))
 if(e===boss){bossSupplies(e);arena=null;fall={x:e.x,y:e.y,t:1};p.inv=2;p.burning=0;if(challenge&&stage==5)p.inv=1;chest=e.kind;objects=objects.filter(o=>o.owner!==e);for(let m of en)if(m.minion)m.h=0;boss=null;stage++;count=0;xp+=2;p.hp=Math.min(p.max,p.hp+22);shots=shots.filter(s=>s.k!=2);beep(990,.5)}
 else if(!boss&&!chest&&!arrival&&++count>=goal())summon()}
 function hurt(n){if(p.inv>0)return;if(iceReady){iceReady=false;p.inv=.85;blast(p,115,18,"#99ecff",.5);return}if(guard){sound('shield');guard=false;p.inv=p.shield==5?2:.7;if(p.shield>=3)blast(p,137,5,'#afffff',.65);effect(p,'#8fffee',165);for(let s of shots)if(s.k==2&&D(p,s)<(p.shield>=4?2000:p.shield>=2?260:165)){s.k=1;s.dx*=-2;s.dy*=-2}return}if(p.wardLayers>0){
- p.wardLayers--;p.inv=.8;effect(p,'#ffda65',68);sound('shield');return
+ p.wardLayers--;p.wardBlock=clock+.6;p.inv=.8;effect(p,'#ffda65',68);sound('shield');return
 }
 p.hp-=Math.max(3,n-p.armor+world);if(world==1)p.counter=1;p.inv=p.armor>=2?1.12:.82;if(p.armor>=3)blast(p,p.armor>=4?133:82,10,'#9dfaff');if(p.armor==5)shots=shots.filter(s=>s.k!=2);beep(110,.16);effect(p,'#ff6363',34)}
 function fire(q,a,k,n){let v=[465,342,146,380][k];shots.push({x:q.x,y:q.y,dx:v*Math.cos(a),dy:v*Math.sin(a),k,n,origin:k<2?{x:q.x,y:q.y}:null,ttl:k==2?3.6:2,seen:new Set()})}
@@ -2748,8 +2796,8 @@ if(arrival>0){
  if(!arrival){clearField();add(6);Object.assign(boss,point(arena,arena.a,Math.min(175,arena.r*.7)));effect(boss,'#8fefff',84);sound('burst')}
  return
 }
-if(!afterBattle)clock+=dt;p.inv-=dt
-if(p.burning>0){p.burning-=dt;if(p.burning<=0&&!cleared()){p.hp-=2;effect(p,'#ff772d',22)}}
+if(!afterBattle)clock+=dt;p.inv-=dt;webbed=Math.max(0,webbed-dt)
+if(p.burning>0){p.burning-=dt;if(p.burning<=0&&!cleared()&&p.inv<=0){p.hp-=2;effect(p,'#ff772d',22)}}
 let x=(keys.d||keys.arrowright||0)-(keys.a||keys.arrowleft||0),y=(keys.s||keys.arrowdown||0)-(keys.w||keys.arrowup||0)
 if(joy){x=joy.dx/34;y=joy.dy/34}
 p.moving=Math.hypot(x,y)>.1;if(Math.abs(x)>.1)p.face=Math.sign(x);let v=dt*165*(webbed>0?.62:1)*(1+.09*p.speed+.03*bank.up[2])/Math.max(1,Math.hypot(x,y));if(world==1)p.lastPos={x:p.x,y:p.y};p.x+=x*v;p.y+=y*v;fence(p)
@@ -3154,7 +3202,7 @@ box(W*.18,68,W*.64,65,'#081d36dc',12)
 label(boss.kind.name+' · 第 '+stage+' 战',W/2,82,15)
 bar(W*.2,94,W*.6,10,boss.h/boss.max,'#ff576b')
 label(move?'预警 · '+moveNames[move]:boss.kind.hint,W/2,117,13,move?'#ffaf87':'#ffdf86')}
-let cy=boss?149:81;box(12,cy-12,107,24,'#071f39df',10);coinArt(26,cy,9);label(amount(bank.coins),76,cy,13,'#ffdb74');badgeRow(Object.keys(owned),H-83)
+let cy=boss?149:81;box(12,cy-12,107,24,'#071f39df',10);coinArt(26,cy,9);label(amount(bank.coins),76,cy,13,'#ffdb74');skillHUD(cy);badgeRow(Object.keys(owned),H-83)
 if(afterBattle){
  box(W/2-115,104,230,46,'#061831e6',12)
  label('战场安全 · 还剩 '+coinsLeft+' 枚金币',W/2,117,14,'#ffe279')

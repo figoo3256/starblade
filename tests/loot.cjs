@@ -168,7 +168,7 @@ function testLoot(){
     fresh()
     p.goldWard=5;p.coinBlade=5
     pile(50,8000);spawnItem(p,'magnet');supplies(.01)
-    assert.equal(earned,50);assert.equal(p.wardLayers,2);assert.equal(p.bladeCredit,15)
+    assert.equal(earned,50);assert.equal(p.wardLayers,2);assert.equal(p.bladeCredit,50)
     for(let i=2;i>0;i--){
       p.inv=0;hurt(10);assert.equal(p.hp,100);assert.equal(p.wardLayers,i-1)
     }
@@ -179,10 +179,38 @@ function testLoot(){
     frames(1);assert.equal(p.blades.length,5)
     frames(22);assert(foe.h<500);assert(foe.stun>0)
     assert.equal(bank.coins,50);assert.equal(p.blades.length,0)
+    assert.equal(p.bladeCredit,35)
+    // A 50-coin crown funds three volleys, including when no enemy is nearby yet.
+    for(let n=1;n<=5;n++){
+      fresh()
+      for(let i=0;i<n;i++){mode='pick';choose('coinBlade')}
+      creditCoins(50,true)
+      frames(25);assert.equal(p.bladeCredit,50)
+      const target={x:210,y:0,r:18,h:9999,stun:0}
+      bladeStep(1/60,[target]);assert.equal(p.blades.length,n)
+      target.h=0;bladeStep(1/60,[])
+      assert.equal(p.bladeCredit,50)
+      target.h=9999
+      for(let i=0;i<240;i++)bladeStep(1/60,[target])
+      assert.equal(p.bladeCredit,5)
+      assert.equal(9999-target.h,3*n*(12+2*n))
+      assert.equal(bank.coins,50)
+      assert.equal(p.blades.length,0)
+    }
+    fresh();p.goldWard=1;creditCoins(32,false)
+    assert.equal(p.wardLayers,1);assert.equal(p.wardCredit,1)
+    p.inv=0;hurt(12);creditCoins(30,false)
+    assert.equal(p.wardLayers,1)
     fresh()
     p.hp=10;p.inv=0;p.burning=1;webbed=1;p.rations=5
     spawnItem(p,'meat');supplies(.01)
     assert.equal(p.hp,55);assert.equal(p.burning+webbed,0);assert.equal(p.inv,2)
+    mode='pick';choose('goldWard');assert.equal(p.inv,2)
+    applySlow(.25);assert.equal(webbed,0)
+    frames(125);applySlow(.25);assert.equal(webbed,.25)
+    frames(20);assert.equal(webbed,0)
+    p.hp=p.max;applySlow(.5);spawnItem(p,'meat');supplies(.01)
+    assert.equal(webbed,0);assert.equal(p.inv,2)
     // Quotas cannot displace the boss's two guaranteed items, even in long endless runs.
     for(let campaign of [true,false]){
       fresh();challenge=campaign;crates=[]
