@@ -31,16 +31,45 @@ h2 svg{vertical-align:middle}
 #cover .modes span{font-size:clamp(11px,2.9vw,12px)}
 @media(max-width:360px){#cover .modes button{font-size:13px}#cover .modes span{font-size:10px}}
 .gearInfo{font-size:clamp(12px,3.5vw,14px);line-height:1.65}
-.gearList{width:min(94vw,480px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:5px 5px 10px;max-height:52vh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.gearList{width:min(94vw,480px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:3px 5px 6px;flex:none}
+.gearTabs,.gearPages{display:flex;align-items:center;justify-content:center;gap:8px}
+.gearTabs{padding:4px;background:#071d36;border:1px solid #407394;border-radius:16px}
+.gearTabs button,.gearPages button{background:#254766;color:#e3f5ff;border-radius:12px;box-shadow:none;font-size:14px;padding:9px 16px}
+.gearTabs button[aria-pressed=true]{color:#352309;background:linear-gradient(#ffe990,#ffc866)}
+.gearPages button:disabled{opacity:.38;cursor:default}
+.gearPages span{min-width:54px;font-size:14px;color:#bfeaff}
+.gearList button.current{box-shadow:0 3px #ad6921;background:linear-gradient(#fff7d7,#ffd986)}
+.gearList .current em{color:#87471e}
+.gearList button:only-child{grid-column:1 / -1;justify-content:center}
+.gearEmpty{max-width:88vw;padding:14px 0}
+#loadout{padding:12px 0;gap:clamp(6px,1.5vh,13px)}
+#loadout .back{margin-top:2px}
 .gearList button{display:flex;align-items:center;text-align:left;gap:8px;padding:9px;min-height:61px;background:linear-gradient(#f5fdff,#cbe8fa);box-shadow:0 3px #5f93ac;border-radius:13px;font-size:15px}
 .gearList button:active{background:#ffde84}.gearList i{display:grid;place-items:center;flex:none;width:39px;height:39px;border-radius:12px;background:#152946}
 .gearList button em{margin-top:3px;font-size:12px}
 @media(max-width:370px){.gearList button{padding:6px;gap:5px;font-size:13px}}
-@media(max-height:510px){.gearInfo{font-size:12px;line-height:1.3}.gearList{max-height:41vh}.gearList button{min-height:49px;padding:5px}}
-@media(min-width:650px) and (max-height:510px){
- .gearList{grid-template-columns:repeat(4,minmax(0,1fr));width:min(95vw,780px);gap:7px;max-height:38vh}
+@media(max-height:510px){.gearInfo{font-size:12px;line-height:1.3}.gearList button{min-height:49px;padding:5px}}
+@media(min-width:540px) and (max-height:510px){
+ .gearList{grid-template-columns:repeat(4,minmax(0,1fr));width:min(95vw,780px);gap:7px}
  .gearList button{font-size:14px;gap:6px}
  .gearList i{width:34px;height:34px}
+}
+@media(max-height:665px){
+ #loadout{gap:6px;padding:7px 0}
+ #loadout h2{font-size:20px}
+ #loadout .gearList button{min-height:48px;padding-block:5px}
+ #loadout .gearList{gap:6px}
+ #loadout .gearInfo{font-size:12px;line-height:1.4}
+ #loadout .gearTabs button,#loadout .gearPages button,#loadout .back{padding:7px 13px}
+}
+@media(max-height:510px){
+ #loadout small,.gearStory{display:none}
+ #loadout{gap:4px}
+}
+@media(max-height:340px){#loadout .gearInfo{display:none}}
+@media(min-width:540px) and (max-width:649px) and (max-height:510px){
+ #loadout .gearList button{padding-inline:4px;gap:4px;font-size:13px}
+ #loadout .gearList em{font-size:11px}
 }
 </style><canvas></canvas><button id=pause hidden>Ⅱ</button><button id=settle hidden onclick="finishSweep()">完成结算</button><main></main>
 <script>
@@ -1762,7 +1791,7 @@ function spawnItem(q,kind){
  if(!availableDrop(kind))return
  if(kind==='coin'){reward(q);return}
  if(kind==='magnet')magnetsSpawned++
- drops.push({x:q.x,y:q.y,kind})
+ drops.push({x:q.x,y:q.y,kind,born:clock})
 }
 // Keep five random magnets and reserve the other five for the campaign bosses.
 // Endless bosses always carry their own loot, even beyond the fifth wave.
@@ -1817,6 +1846,18 @@ function basicTargets(near){
  const priority=m=>D(p,m)+(m.crate?48:0)
  return near.concat(boxes).sort((a,b)=>priority(a)-priority(b))
 }
+// Keep the bomb away from both the HUD and the player's pickup radius.
+function placeFieldBomb(free){
+ const start=p.moving?angle(p.lastPos,p):R()*T
+ for(let i=0;i<32;i++){
+ const a=start+i*2.4,q=point(p,a,[136,170,108][i%3])
+ if(Math.abs(q.x-p.x)>W/2-36||q.y-p.y<135-H/2||q.y-p.y>H/2-102||!free(q))continue
+ spawnItem(q,'bomb')
+ effect(q,'#ffaf55',48)
+ return true
+ }
+ return false
+}
 function replenish(dt){
  const keepRange=Math.max(820,Math.hypot(W,H)/2+220)
  // A limited magnet stays where it dropped even when the player leaves the area.
@@ -1824,6 +1865,15 @@ function replenish(dt){
  crates=crates.filter(b=>b.h>0&&D(p,b)<keepRange)
  function free(q){
  return (!arena||D(q,arena)<arena.r-28)&&!drops.some(d=>D(d,q)<58)&&!crates.some(b=>D(b,q)<82)
+ }
+ if(extreme&&availableDrop('bomb')){
+ // Each regular wave gets an early bomb even if the crate and supply rolls miss.
+ if(raid.bombStage!==stage){
+ raid.bombStage=stage;raid.bombCD=10;raid.firstBomb=true
+ }
+ if((raid.bombCD-=dt)<=0||raid.firstBomb&&count>=10){
+ if(placeFieldBomb(free)){raid.bombCD=30;raid.firstBomb=false}
+ }
  }
  if((crateCD-=dt)<=0&&crates.length<4){
  crateCD=9+R()*5
@@ -1837,6 +1887,7 @@ function replenish(dt){
  dropCD=22+R()*10
  const roll=R(),kind=roll<.2&&availableDrop('magnet')?'magnet':roll>=.8&&!arena?'bomb':'meat'
  if(!availableDrop(kind))return
+ if(extreme&&kind==='bomb'){placeFieldBomb(free);return}
  for(let attempt=0;attempt<12;attempt++){
  let a=R()*T,edge=Math.min(W/2/Math.abs(Math.cos(a)),H/2/Math.abs(Math.sin(a)))
  let distance=R()<.4?edge+40+R()*110:130+R()*Math.min(150,edge-160)
@@ -2106,6 +2157,10 @@ function lootArt(t){
  magnetArt(d.x,y,t)
  for(let i of [-1,1])glint(d.x+i*18,y+i*12,3.6+1.5*Math.sin(t*5+i),'#e1ffff')
  }else pickupArt(d.x,y,bomb,t)
+ if(extreme&&bomb&&clock-d.born<2.5){
+ box(d.x-35,y-51,70,22,'#381f17ee',8)
+ label('清屏炸弹',d.x,y-40,14,'#ffdf96')
+ }
  }
  magnetPull(t);lootSkillArt(t);coinOverlay(t);if(raid?.purse)purseArt(t);else coinGuide()
 }
@@ -2424,7 +2479,7 @@ function bioOverlay(t){
 const basicRange=[285,275,245,280],magmaSeconds=3
 function goal(){return extreme?50+10*Math.min(4,Math.floor(raid.defeated/4)):Math.min(stage,5)*50}
 function starterRange(){
- return basicRange[extreme&&raid.starter<8?raid.starter>>1:world]
+ return basicRange[extreme&&raid.starter<starters.length?raid.starter>>1:world]
 }
 function inReach(m,origin=p,r=starterRange()){return m.h>0&&D(origin,m)<=r}
 function clearField(){
@@ -2481,7 +2536,7 @@ function battlefield(t){
  else if(arrival){
  let q=point(arena,arena.a,Math.min(175,r*.7))
  ring(q.x,q.y,28+arrival*60,'#ffc071',3);glint(q.x,q.y,42,'#fff2b9')
- label('首领降临',p.x,p.y-66,22,'#ffeb9c')
+ label(extreme?waveName()+' · 首领降临':'首领降临',p.x,p.y-66,22,'#ffeb9c')
  }}
  if(fall){
  let u=1-fall.t,colors=['#84eeff','#ff9347','#abff82','#ff81ec'],col=colors[world]
@@ -2650,16 +2705,36 @@ const starters=[
 const tiedCards=new Map(starters.flatMap((s,i)=>s[2].split(' ').map(k=>[k,i])))
 function extremeMenu(){
  if(mode!=='home'&&mode!=='over')return
- const options=starters.map(([name,icon],id)=>[name,icon,id,realms[id>>1]])
- bank.bought.forEach((b,i)=>{if(b)options.push([catalog[i][1],'weapon'+i,i+8,'已购武器'])})
- let html=options.map(([name,icon,id,source])=>'<button onclick="startExtreme('+id+')"><i>'+picture(icon,realmTint[id>>1])+'</i><span>'+name+'<em>'+source+'</em></span></button>').join('')
- panel('loadout','<small>极限无尽模式</small><h2>选择一件初始武器</h2><p class="gearInfo">点选即开战，可抽四境技能和所选武器专属卡<br>击败 '+bossCount+' 位首领后挑战'+fusionName+'<br>捡起钱袋获得 5,000 金币，进入下一轮</p><div class="gearList">'+html+'</div><button class="back" onclick="menu()">返回首页</button>')
+ panel('loadout','')
+ showGear(bank.bought.some(Boolean))
+}
+function showGear(purchased,page=0){
+ if(mode!=='loadout')return
+ const ownedIds=catalog.map((_,i)=>i).filter(i=>bank.bought[i])
+ // Keep the original catalog id even when only a few weapons are owned.
+ const equippedIndex=ownedIds.indexOf(bank.selected)
+ if(equippedIndex>0)ownedIds.unshift(...ownedIds.splice(equippedIndex,1))
+ const options=purchased?ownedIds.map(i=>({
+  id:starters.length+i,name:catalog[i][1],icon:'weapon'+i,current:i===bank.selected,
+  detail:quality[Math.floor(i/10)]+' · '+(i===bank.selected?'已装备':catalog[i][2])
+ })):starters.map(([name,icon],id)=>({id,name,icon,detail:realms[id>>1],tint:realmTint[id>>1]}))
+ const pageSize=8,pages=Math.max(1,Math.ceil(options.length/pageSize))
+ page=Math.min(pages-1,Math.max(0,page))
+ let html='<small>极限无尽模式</small><h2>选择一件初始武器</h2><p class="gearInfo">点选即开战，可抽四境技能和所选武器专属卡<span class="gearStory"><br>击败 '+bossCount+' 位首领后挑战'+fusionName+'<br>拾取钱袋获得 5,000 金币，进入下一轮</span></p>'
+ html+='<div class="gearTabs"><button aria-pressed="'+purchased+'" onclick="showGear(true)">已购武器 · '+ownedIds.length+'</button><button aria-pressed="'+!purchased+'" onclick="showGear(false)">基础武器 · '+starters.length+'</button></div>'
+ if(!options.length)html+='<p class="gearEmpty">当前浏览器还没有已购武器<br>可在首页的「初始武器」商店购买</p>'
+ else html+='<div class="gearList">'+options.slice(page*pageSize,(page+1)*pageSize).map(o=>
+  '<button class="'+(o.current?'current':'')+'" onclick="startExtreme('+o.id+')"><i>'+picture(o.icon,o.tint)+'</i><span>'+o.name+'<em>'+o.detail+'</em></span></button>'
+ ).join('')+'</div>'
+ if(pages>1)html+='<div class="gearPages"><button '+(page===0?'disabled':'')+' onclick="showGear(true,'+(page-1)+')">上一页</button><span>'+(page+1)+' / '+pages+'</span><button '+(page===pages-1?'disabled':'')+' onclick="showGear(true,'+(page+1)+')">下一页</button></div>'
+ ui.innerHTML=html+'<button class="back" onclick="menu()">返回首页</button>'
+ ui.scrollTop=0
 }
 function startExtreme(id){
- if(mode!=='loadout'||!Number.isInteger(id)||id<0||id>=8&&!bank.bought[id-8])return
+ if(mode!=='loadout'||!Number.isInteger(id)||id<0||id>=starters.length&&!bank.bought[id-starters.length])return
  extreme=true;challenge=false;enableAudio();reset(id);play();sound('burst')
 }
-function equipped(){return extreme&&raid?raid.starter-8:bank.selected}
+function equipped(){return extreme&&raid?raid.starter-starters.length:bank.selected}
 function useStarter(index){return extreme?raid.starter===index:!alt()}
 function nativeArms(realm){
  return extreme?Math.floor(raid.starter/2)===realm:!alt()
@@ -2730,9 +2805,11 @@ function purseStep(dt){
 function extremeCaption(){
  if(raid.purse)return '靠近钱袋，拾取 5,000 金币'
  if(raid.paid>0)return '已拾取 5,000 金币 · 即将进入下一轮'
- if(raid.fusing)return '四境合一'
- return '第 '+raid.cycle+' 轮 · 首领 '+raid.defeated+' / '+bossCount
+ return waveName()+' · '+(raid.fusing?'四境合一':'已击败 '+raid.defeated+' / '+bossCount+' 位首领')
 }
+// stage advances for each boss; raid.cycle advances only after the fusion reward.
+function waveName(){return '第 '+stage+' 轮'}
+function bossHeading(){return boss.kind.name+' · '+(extreme?waveName():'第 '+stage+' 战')}
 Object.assign(sounds,{fusion:[82,123,164,220,110,55],jackpot:[659,830,988,1319,1661,1976]})
 
 function extremeDraw(t){
@@ -2773,7 +2850,7 @@ function fusionArrival(t){
  for(let j=0;j<4;j++)ring(center.x,center.y,36+18*j+10*Math.sin(t*8),realmTint[j],3,t*4+j,t*4+j+3.9)
  glint(center.x,center.y,u*73,'#fff7d4')
  box(p.x-125,p.y-103,250,63,'#160e32f5',17)
- label('四境合一',p.x,p.y-86,14,'#8ceaff')
+ label(waveName()+' · 四境合一',p.x,p.y-86,14,'#8ceaff')
  label(fusionName+' 降临',p.x,p.y-60,24,'#ffe291')
 }
 function fusionArt(e,t){
@@ -2873,7 +2950,7 @@ function purseArt(t){
 installMoves()
 function reset(starter=raid?.starter??0){resetCoins();earned=0;coinFX=[];ammo=[];arena=fall=null;arrival=0;rivers=[];lastSound={};nextBeat=beatNo=0;chest=null;owned={};iceReady=false;bag=[];p={x:0,y:0,hp:100+10*bank.up[0],max:100+10*bank.up[0],bonus:10*bank.up[0],autoCD:0,autoRounds:0,protect:0,inv:0,star:0,throw:0,snow:0,pulse:3,bolt:2,damage:0,rate:0,spread:0,pierce:0,blast:0,freeze:0,speed:0,ring:0,light:0,heal:0,armor:0,wardCredit:0,wardLayers:0,bladeCredit:0,bladeCD:0,blades:[],cleanUntil:0,foodUntil:0,magnetFlash:0,wardBlock:0};for(let a of sharedCards)p[a[3]]=0;objects=[];timers={};stasis=webbed=0;guard=false;for(let a of active){p[a[3]]=0;timers[a[3]]=.3}for(let j=0;j<10;j++)p["w"+j]=0;if(world){for(let a of stock()){p[a[3]]=0;timers[a[3]]=0}p.flowers=p.round=p.drone=0;if(world==1)setupLava()}stage=level=1;kills=count=xp=clock=0;need=5;spawn=.2;boss=joy=null;en=[];shots=[];fx=[];raid=null;if(extreme)initExtreme(starter);resetSupplies()}
 reset()
-function panel(m,html){mode=m;joy=null;keys={};ui.id=m=='home'?'cover':'';ui.innerHTML=html+(['home','pause'].includes(m)?controls():'');syncVolume();pause.hidden=m!='play';document.querySelector('#settle').hidden=!(m=='play'&&afterBattle)}
+function panel(m,html){mode=m;joy=null;keys={};ui.id=m=='home'?'cover':m=='loadout'?'loadout':'';ui.innerHTML=html+(['home','pause'].includes(m)?controls():'');syncVolume();pause.hidden=m!='play';document.querySelector('#settle').hidden=!(m=='play'&&afterBattle)}
 function play(){if(audio?.state==="suspended")audio.resume();panel('play','')}
 let challenge=false
 function cleared(){return challenge&&stage>=6}
@@ -3532,7 +3609,7 @@ label(extreme?raid.fusing?'融合首领':raid.defeated+'/'+bossCount+' 首领':'
 label('击败 '+kills,221,28,16);label(extreme&&(raid.paid||raid.purse)?'本轮完成':afterBattle?'已通关':arrival?'首领降临':boss?'召唤 '+boss.waves+'/5':count+' / '+goal(),221,49,13,'#ffd970')
 if(boss){let move=boss.wind>0||boss.dash>0?'rush':boss.cast
 box(W*.18,68,W*.64,65,'#081d36dc',12)
-label(boss.kind.name+(extreme?' · 第 '+raid.cycle+' 轮':' · 第 '+stage+' 战'),W/2,82,15)
+label(bossHeading(),W/2,82,15)
 bar(W*.2,94,W*.6,10,boss.h/boss.max,'#ff576b')
 label(boss.comboTime>0?boss.pair.map(k=>moveNames[k]).join(' + '):move?'预警 · '+moveNames[move]:boss.kind.hint,W/2,117,13,move||boss.comboTime>0?'#ffaf87':'#ffdf86')}
 let cy=boss?149:81;box(12,cy-12,107,24,'#071f39df',10);coinArt(26,cy,9);label(amount(bank.coins),76,cy,13,'#ffdb74');skillHUD(cy);badgeRow(Object.keys(owned),H-83)

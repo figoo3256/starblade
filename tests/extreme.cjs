@@ -33,9 +33,31 @@ function testExtreme(){
       for(let i=0;i<19;i++)spawnItem({x:2600+i*50,y:0},kind)
     }
   }
-  menu();extremeMenu();startExtreme(8)
+  function loadoutIds(){
+    return Array.from(ui.innerHTML.matchAll(/startExtreme\((\d+)\)/g),m=>Number(m[1]))
+  }
+  menu();extremeMenu()
+  assert.deepEqual(loadoutIds(),[0,1,2,3,4,5,6,7])
+  showGear(true)
+  assert.equal(loadoutIds().length,0)
+  startExtreme(8)
   assert.equal(mode,'loadout')
+  // Buy nonconsecutive catalog entries through the shop, then switch to a different one.
+  menu();bank.coins=100000;shop(1);equip(0);equip(17);equip(29)
+  const beforeLoadout=JSON.stringify(bank)
+  menu();extremeMenu()
+  assert.deepEqual(loadoutIds(),[37,8,25])
+  showGear(false);assert.equal(loadoutIds().length,8)
+  showGear(true);startExtreme(loadoutIds()[2])
+  assert.equal(equipped(),17)
+  assert.equal(JSON.stringify(bank),beforeLoadout)
   bank.bought.fill(true);bank.selected=26
+  menu();extremeMenu()
+  const pages=[]
+  for(let i=0;i<4;i++){showGear(true,i);pages.push(...loadoutIds())}
+  assert.equal(pages.length,30)
+  assert.equal(pages[0],34)
+  assert.deepEqual(pages.sort((a,b)=>a-b),catalog.map((_,i)=>i+8))
   const expected=['shot0','shot1','ember','blade','vine','flower','disc','rocket']
   for(world=0;world<4;world++){
     for(let id=0;id<8+catalog.length;id++){
@@ -81,6 +103,33 @@ function testExtreme(){
     }
   }
   console.log('One of 38 weapons on each map, matching cards, 48 enemies, mode and drop isolation passed')
+  // No random drops, crates or kills. The timed bomb must still appear in view.
+  world=0;fresh(0)
+  bank.up[3]=5
+  forceRandom(.5)
+  frames(590);assert.equal(dropsOf('bomb'),0)
+  frames(12);assert.equal(dropsOf('bomb'),1)
+  const bomb=drops.find(d=>d.kind==='bomb')
+  assert(D(p,bomb)>82&&Math.abs(bomb.x-p.x)<W/2-30&&Math.abs(bomb.y-p.y)<H/2-95)
+  Object.assign(p,{x:bomb.x,y:bomb.y})
+  for(let k of [0,9,12])add(k,{x:p.x+100,y:p.y},0)
+  add(0,{x:p.x+W,y:p.y},0)
+  frames(1)
+  assert.equal(dropsOf('bomb'),0)
+  assert.equal(kills,3);assert.equal(en.length,1)
+  en=[];frames(5405)
+  assert.equal(dropsOf('bomb'),3)
+  summon();frames(42);assert.equal(dropsOf('bomb'),0)
+  forceRandom(.99)
+  dropCD=0;supplies(40);assert.equal(dropsOf('bomb'),0)
+  Object.assign(boss,{guard:false,x:165,y:0});hit(boss,1e7)
+  frames(65);openChest();claim()
+  count=10;frames(1)
+  assert.equal(dropsOf('bomb'),1)
+  dropCD=0;frames(1);assert.equal(dropsOf('bomb'),2)
+  forceRandom()
+  bank.up[3]=0
+  console.log('Visible wave bombs, pickup, repeat, boss exclusion and next wave passed')
   // Cross-map cards must work together without giving the player hidden starting weapons.
   world=2;fresh(3)
   for(let k of ['g4','l12','vent','deer']){
@@ -113,6 +162,8 @@ function testExtreme(){
     assert(arrival>0)
     frames(41)
     assert(boss&&!boss.fusion)
+    assert.equal(bossHeading(),boss.kind.name+' · 第 '+(i+1)+' 轮')
+    assert(extremeCaption().startsWith('第 '+(i+1)+' 轮'))
     assert(realmSets[boss.realm].includes(boss.kind))
     seen.add(boss.kind.name)
     Object.assign(boss,{x:155,y:10,guard:false})
@@ -124,6 +175,7 @@ function testExtreme(){
   assert.equal(seen.size,20);assert(raid.fusing&&arrival>1)
   frames(112)
   assert(boss.fusion)
+  assert.equal(bossHeading(),fusionName+' · 第 21 轮')
   boss.max=boss.h=1e7;p.inv=1e6
   const attacks=new Set()
   for(let j=0;j<9600&&boss.turn<20;j++){
@@ -148,6 +200,8 @@ function testExtreme(){
   assert.equal(bank.coins,before+5000)
   assert.equal(raid.cycle,2);assert.equal(raid.defeated,0)
   assert.equal(raid.order.length,20);assert.equal(raid.starter,3)
+  summon();frames(41)
+  assert.equal(bossHeading(),boss.kind.name+' · 第 22 轮')
   assert.equal(bank.selected,26)
   console.log('20 unique bosses, 40 fusion moves, purse pickup exactly once and next round passed')
 }
