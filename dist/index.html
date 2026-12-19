@@ -14,7 +14,7 @@ main:not(:empty){overflow-y:auto;justify-content:safe center;box-sizing:border-b
 .tabs{display:flex;gap:5px}.tabs button{padding:9px 10px;background:#254360;box-shadow:none;color:#dcf6ff;font-size:14px;border-radius:10px}.tabs .lit{background:#ffda69;color:#312138}
 .rack{display:flex;flex-direction:column;gap:10px;overflow-y:auto;min-height:100px;max-height:51vh;padding:5px 6px 10px;overscroll-behavior:contain}.offer span{font-size:15px}.offer em{font-size:12px!important}
 @media(max-height:480px){.rack{max-height:42vh}.rack button{min-height:52px}.tabs button{padding:5px 9px}}
-.rack details{width:min(355px,90vw);text-align:left;box-sizing:border-box;border-radius:10px;color:#d6ebff;font-size:13px;background:#0c213baa}.rack summary{padding:6px 12px;cursor:pointer}.rack details p{padding:4px 12px;font-size:12px}.rack details b{color:#ffda69}.rack button:disabled{opacity:1;color:#304666}
+.rack details{width:min(355px,90vw);text-align:left;box-sizing:border-box;border-radius:10px;color:#d6ebff;font-size:13px;background:#0c213baa}.rack summary{padding:6px 12px;cursor:pointer}.rack details p{display:flex;gap:7px;align-items:center;padding:4px 12px;font-size:12px;text-align:left;line-height:1.5}.rack details svg{width:21px;height:21px;flex:none}.rack details summary b{float:right}.rack details b{color:#ffda69}.rack button:disabled{opacity:1;color:#304666}
 .coin{display:inline-block;width:14px;height:14px;vertical-align:-2px;box-sizing:border-box;border-radius:50%;background:linear-gradient(135deg,#fff7a0,#ffb11b 60%,#f78d06);border:2px solid #ffe572;box-shadow:inset 0 0 0 1px #bd6909,0 1px 0 1px #a75510;position:relative}
 .coin:before{content:'';position:absolute;inset:2px 3px;transform:rotate(45deg);background:#fffcad}
 .card i{display:grid;place-items:center;flex:none;width:38px;height:38px;font:800 20px system-ui;border-radius:12px;background:linear-gradient(140deg,#335175,#10213d);color:#ffea9c;box-shadow:inset 0 0 0 2px #5a7a99}
@@ -255,11 +255,11 @@ function bossTurn(e,a,d,dt,forced){
   }
   return true
  }
- if(d>340){Object.assign(e,point(e,a,dt*205));return true}
+ if(d>340){Object.assign(e,point(e,a,walkTime(e,dt)*205));return true}
  if(e.cd>0)return false
  let m=forced||e.kind.moves[e.turn%2]
  if(m=='bats'&&(e.waves>=5||en.some(q=>q.minion&&q.h>0)))m='snow'
- if(!forced&&m=='rush'&&d>225){Object.assign(e,point(e,a,dt*188));return true}
+ if(!forced&&m=='rush'&&d>225){Object.assign(e,point(e,a,walkTime(e,dt)*188));return true}
  e.turn++;e.dir=a
  if(m=='rush'){e.wind=.82;e.cd=3.2;return true}
  e.cast=m;e.delay=e.duration=['leap','hammer','drain'].includes(m)?1.05:.72
@@ -595,7 +595,7 @@ function lavaTurn(e,dt){
  if((e.stun-=dt)>0)return
  if(k>6)return extraTurn(e,dt)
  if(e==boss){
- if(d>325){Object.assign(e,point(e,a,dt*212));return}
+ if(d>325){Object.assign(e,point(e,a,walkTime(e,dt)*212));return}
  if(e.cd<=0&&d<285){inferno(e,e.kind.i*2+e.turn++%2);e.cd=e.h<e.max*.5?2.75:3.5}
  if(e.warn>0)return
  }else{
@@ -611,7 +611,7 @@ function lavaTurn(e,dt){
  }}
  if(d>10){
  let flank=k==1&&e.cd<1
- Object.assign(e,point(e,a+(flank&&d<156?PI/2:0),e.v*dt))}
+ Object.assign(e,point(e,a+(flank&&d<156?PI/2:0),e.v*walkTime(e,dt)))}
  if(d<e.r+10)hurt(k==6?16:9)
 }
 // Curved tracks in world space. Each sample expires independently.
@@ -1136,8 +1136,8 @@ function extraTurn(e,dt,world=e.realm){
  }}
  for(let key of ['root','magnet','jump','swerve','flee'])e[key]=(e[key]||0)-dt
  if(e.magnet>0&&d<150)Object.assign(p,point(p,angle(p,e),dt*61))
- if(e.jump>0)Object.assign(e,point(e,e.dir,dt*93))
- else if(e.root<=0&&d>7)Object.assign(e,point(e,a+(e.swerve>0?1.2:e.flee>0?PI:0),dt*e.v*(e.swerve>0?1.7:1)))
+ if(e.jump>0)Object.assign(e,point(e,e.dir,walkTime(e,dt)*93))
+ else if(e.root<=0&&d>7)Object.assign(e,point(e,a+(e.swerve>0?1.2:e.flee>0?PI:0),walkTime(e,dt)*e.v*(e.swerve>0?1.7:1)))
  if(d<e.r+11)hurt(9)
 }
 function flySpit(o,dt){
@@ -1400,7 +1400,7 @@ if(!bank.starBladeRevision){
 }
 const perks=[['最','最大生命','+10 点'],['全','全局伤害','+5%'],['移','移动速度','+3%'],['拾','金币磁吸','']]
 const gear=[
- ['星','星镖与雪球','星镖连射，雪球减速','damage rate spread pierce freeze blast'],
+ ['星','星镖与雪球','星镖连射，雪球减速','damage rate spread pierce freeze blast frostSeal'],
  ['火','火球与回旋斧','发射火球，飞斧回旋','magma axe mark chain reload steam charge'],
  ['藤','藤鞭与花种','藤鞭抽打，花种绽放','g0 g1 g2 g3 g6 g7 g8 g9'],
  ['飞','飞盘与无人机','飞盘弹射，无人机支援','l0 l1 l2 l3 l5 l6 l10']
@@ -1424,19 +1424,66 @@ const tier=()=>Math.floor(equipped()/10)
 const style=()=>equipped()%10
 function stock(){return [cards,forge,grove,lab][world]}
 const paths=[
- '散箭 弓弦 穿心 冰簇 狙击 双弦 弧光 急射 破风 箭雨',
- '副锤 蓄力 重压 震地 崩岩 连砸 余震 速落 裂地 锤阵',
- '分镰 疾旋 刃宽 花爆 锋芒 追刃 回响 顺风 镰舞 叶阵',
- '分流 电容 串联 过载 强电 复击 短路 瞬充 电网 雷域',
- '多枪 扩膛 连弹 爆芯 鹰眼 补枪 电火 快装 震弹 弹幕',
- '分环 加速 轮宽 涡爆 利刃 双环 残影 飞旋 风压 环阵',
- '齐射 引线 炮径 爆破 装药 连轰 余烬 速燃 轰鸣 火雨',
- '分身 挥速 刃长 剑爆 斩首 二刀 余刃 疾斩 剑气 剑阵',
- '分珠 咏唱 球径 魔爆 聚能 复诵 回音 瞬发 气浪 法阵',
- '同伴 节拍 群集 音爆 强音 返场 残响 快拍 音浪 蜂拥'
+ '散箭 弓弦 穿心 箭锋 急射',
+ '副锤 蓄力 重压 崩岩 速落',
+ '分镰 疾旋 刃宽 锋芒 顺风',
+ '分流 电容 串联 强电 瞬充',
+ '多枪 扩膛 连弹 鹰眼 快装',
+ '分环 加速 轮宽 利刃 飞旋',
+ '齐射 引线 炮径 装药 速燃',
+ '分身 挥速 刃长 斩首 疾斩',
+ '分珠 咏唱 球径 聚能 瞬发',
+ '同伴 节拍 群集 强音 快拍'
 ].map(s=>s.split(' '))
-const bladeCards='分光 回转 星轮 碎星 破空 双影 震荡 加速 风压 星环'.split(' ')
-function titles(id){return id===28?bladeCards:paths[id%10]}
+const bladeCards='分光 回转 星轮 破空 加速'.split(' ')
+// Keep the original slot keys for saves and the five basic upgrades. Each loadout
+// assigns five combat techniques to the remaining slots, in this order.
+const techSlots=[3,5,6,8,9]
+const loadouts=[
+ '霜牢 穿云 冰径 散叶 箭雨', // 冰羽弓
+ '震地 重锤 护心 震环 地裂',
+ '毒沼 飞叶 散毒 吸星 追斩',
+ '跳雷 连闪 电网 护心 雷暴',
+ '碎甲 狙击 震地 穿云 弹群',
+ '散叶 飞叶 风墙 追斩 旋刃',
+ '焰池 弹群 地裂 震环 星落',
+ '追斩 月幕 吸星 飞叶 幻舞',
+ '星屑 棱镜 霜牢 聚爆 星落',
+ '散毒 蜂巢 毒沼 护心 幻舞',
+ '焰池 穿云 星屑 狙击 地裂', // 赤焰弩
+ '跳雷 重锤 震地 雷暴 震环',
+ '冰径 旋刃 霜牢 追斩 棱镜',
+ '震地 连闪 吸星 震环 聚爆',
+ '风墙 狙击 散叶 弹群 穿云',
+ '星屑 旋刃 吸星 棱镜 箭雨',
+ '毒沼 聚爆 散毒 蜂巢 弹群',
+ '碎甲 追斩 地裂 重锤 风墙',
+ '月幕 棱镜 护心 星落 幻舞',
+ '汲血 幻舞 散毒 追斩 月幕',
+ '星屑 箭雨 护心 穿云 星落', // 天穹神弓
+ '地裂 重锤 焰池 吸星 聚爆',
+ '风墙 飞叶 震环 旋刃 追斩',
+ '电网 跳雷 雷暴 连闪 棱镜',
+ '冰径 狙击 碎甲 霜牢 穿云',
+ '吸星 旋刃 震地 震环 聚爆',
+ '碎甲 弹群 焰池 狙击 星落',
+ '汲血 追斩 月幕 旋刃 地裂',
+ '散叶 星屑 飞叶 棱镜 旋刃',
+ '护心 幻舞 月幕 蜂巢 连闪'
+].map(s=>s.split(' '))
+const techRules={
+ 3:{cooldown:2},5:{rounds:4},6:{cooldown:3.5},8:{rounds:5},9:{rounds:7}
+}
+function titles(id){
+ const basic=id===28?bladeCards:paths[id%10]
+ let j=0
+ return Array.from({length:10},(_,i)=>techName(id,i)??basic[j++])
+}
+function techName(id,i){return loadouts[id][techSlots.indexOf(i)]}
+function techTip(name,i,n){
+ const {rounds,cooldown}=techRules[i]
+ return (rounds?'每 '+rounds+' 轮攻击，':'主攻命中时，')+techniques[name][1](n)+(cooldown?'（冷却 '+cooldown+' 秒）':'')
+}
 function deck(){
  let base=extreme?cards.concat(forge,grove,lab,sharedCards):stock().concat(sharedCards)
  if(extreme)base=base.filter(a=>!tiedCards.has(a[3])||tiedCards.get(a[3])===raid.starter)
@@ -1445,17 +1492,14 @@ function deck(){
  return base.filter(a=>!skip.includes(a[3])).concat(titles(equipped()).map((v,i)=>[icon,name+'·'+v,'','w'+equipped()+'_'+i,equipped()]))
 }
 function weaponTip(i,n,id=equipped()){
+ let name=techName(id,i)
+ if(name)return techTip(name,i,n)
  let t=id%10,el=catalog[id][2]
- return ['追加 '+n+' 次副攻击，每次造成 30% 伤害',
- '攻击间隔缩短 '+n*8+'%',
- ['再穿透 '+n+' 个目标','震击半径增加 '+n*12,'镰刃扩大 '+n*5,'额外传导 '+n+' 个目标','每轮追加 '+n+' 枚轻弹','回旋镖扩大 '+n*5,'爆炸半径增加 '+n*12,'斩击角度扩大 '+n*15+'°',(id===28?'飞刃':'法球')+'扩大 '+n*5,'额外召唤 '+n+' 个小伙伴'][t],
- '命中爆炸半径 '+(30+n*10)+(n===5?'，追加二次爆炸':''),
- '主攻伤害提升 '+n*14+'%，强化'+el+traits[el],
- '每 '+(7-n)+' 轮追加一次 75% 强度的攻击',
- '命中后延迟震爆 '+(n>=3?2:1)+' 次，半径 '+(36+n*8),
- '射程增加 '+n*15+'，击杀缩短下次攻击等待',
- '命中击退 '+n*18+' 点'+(n>=3?'，附加短暂眩晕':''),
- '每 '+(10-n)+' 轮释放 '+(4+n*2)+' 道环形冲击'][i]
+ if(i===0)return '追加 '+n+' 次副攻击，每次造成 30% 伤害'
+ if(i===1)return '攻击间隔缩短 '+n*8+'%'
+ if(i===2)return ['再穿透 '+n+' 个目标','震击半径增加 '+n*12,'镰刃扩大 '+n*5,'额外传导 '+n+' 个目标','每轮追加 '+n+' 枚轻弹','回旋镖扩大 '+n*5,'爆炸半径增加 '+n*12,'斩击角度扩大 '+n*15+'°',(id===28?'飞刃':'法球')+'扩大 '+n*5,'额外召唤 '+n+' 个小伙伴'][t]
+ if(i===4)return '主攻伤害提升 '+n*14+'%，强化'+el+traits[el]
+ if(i===7)return '射程增加 '+n*15+'，击杀缩短下次攻击等待'
 }
 let shelf=0
 function arsenal(i){if(mode!='armory')return;shelf=i;shop(1)}
@@ -1465,7 +1509,11 @@ function weapons(){
  let g=gear[world],w=catalog[id],using=id===bank.selected,cost=id<0||bank.bought[id]?0:prices[shelf]
  let title=id<0?g[1]:w[1],desc=id<0?'本地图原装 · '+g[2]:id===28?'追踪飞刃 · 碎片溅射':styles[id%10]+' · '+w[2]+traits[w[2]]
  h+='<button class="card offer" onclick="equip('+id+')" '+(using||bank.coins<cost?'disabled':'')+'><i>'+(id<0?picture(['star','flame','leaf','disc'][world]):picture('weapon'+id))+'</i><span>'+title+'<em>'+desc+'</em></span><b>'+(using?'已装备':cost?'<span class=coin></span> '+amount(cost)+'<br>购买装备':'装备')+'</b></button>'
- if(id>=0)h+='<details><summary>查看 10 张专属卡</summary>'+titles(id).map((name,i)=>'<p><b>'+name+'</b>　'+weaponTip(i,1,id)+'</p>').join('')+'</details>'
+ if(id>=0){
+ let names=titles(id)
+ h+='<details><summary>查看 10 张专属卡<b>'+names[3]+' · '+names[9]+'</b></summary>'
+ h+=names.map((name,i)=>'<p>'+picture('w'+id+'_'+i)+'<span><b>'+name+'</b>　'+weaponTip(i,1,id)+'</span></p>').join('')+'</details>'
+ }
  }
  return h+'</div>'
 }
@@ -1579,10 +1627,12 @@ function skillHUD(y){
  if(afterBattle)return
  let x=125
  function pill(text,col,fill){
+ if(x+105>W-8){x=12;y+=28}
  box(x,y-12,105,24,'#071f39ed',10)
  if(fill>0)box(x+8,y+8,89*Math.min(1,fill),2,col,1)
  label(text,x+52,y-1,13,col);x+=111
  }
+ if(p.frostSeal)pill('冰封 '+p.frostHits+'/10','#8af7ff',p.frostHits/10)
  if(p.coinBlade)pill('飞刃 '+bladeStatus(),'#ffdd77',p.bladeCredit/bladeCost)
  if(p.goldWard){
  let cost=wardCost(p.goldWard),full=p.wardLayers>=wardLimit(p.goldWard)
@@ -2021,6 +2071,24 @@ const weaponPaths=[
  'M3 24L23 4L29 10L9 30ZM10 20L12 22M14 16L16 18M18 12L20 14'
  ]
 const sigils={
+ 冰径:'M4 25L11 5H21L28 25ZM16 9V21M11 12L21 18M11 18L21 12M9 30H23',
+ 箭雨:'M9 4L3 22L10 18M3 22L2 15M20 6L13 29L20 24M13 29L12 21M29 3L24 19L30 16M24 19L23 13',
+ 震地:'M4 7L16 17L28 7M3 19L8 15L13 22L18 20L15 29M21 16L25 21L30 17',
+ 重锤:'M13 4H19V15H13ZM4 14H28V24H4ZM9 14V24M23 14V24M6 4V9M26 4V9M8 29H24',
+ 飞叶:'M3 13Q6 2 28 3Q22 18 3 13ZM3 13L15 9M29 19Q24 30 4 29Q11 14 29 19ZM29 19L17 23',
+ 散毒:'M11 3Q-4 20 11 20Q25 20 11 3ZM23 12Q12 26 23 26Q34 26 23 12ZM3 25L8 30M8 25L3 30',
+ 跳雷:'M3 6H9V12H3ZM23 20H29V26H23ZM18 3L11 17H18L14 29L23 14H16Z',
+ 雷暴:'M6 18C-1 18 1 8 8 9C9 0 23 0 23 9C31 8 32 18 26 18H21L15 30L16 21H10L16 11',
+ 狙击:'M16 5A11 11 0 1 0 16.1 5ZM16 2V10M16 22V30M2 16H10M22 16H30M15 16H17',
+ 穿云:'M2 16H29L20 8M29 16L20 24M5 9H12M5 23H12M2 5H7M2 27H7',
+ 星落:'M29 3L24 20L14 10ZM8 8L3 13M24 24L19 29M8 14L11 19L17 20L12 24L12 29L7 26L2 28L4 22L2 17L7 18Z',
+ 追斩:'M4 24Q21 18 29 3Q26 23 4 24ZM6 14L20 28M4 28L12 20M4 4L10 10M14 3L16 7',
+ 棱镜:'M16 3L29 26H3ZM1 16L12 12L22 17L31 11M22 17H31M22 17L31 23',
+ 蜂巢:'M16 3L23 7V15L16 19L9 15V7ZM9 15L2 19V26L9 30L16 26V19M23 15L30 19V26L23 30L16 26',
+ 幻舞:'M16 13C0-6-2 11 9 17C0 26 9 34 16 20C23 34 32 26 23 17C34 11 32-6 16 13ZM16 12V23M12 4L16 10L20 4',
+ 旋刃:'M5 19A12 12 0 0 1 20 5L16 1M27 13A12 12 0 0 1 12 27L16 31M12 12L24 8L20 20L8 24Z',
+
+ frostSeal:'M16 2L27 9V22L16 30L5 22V9ZM16 7V25M9 11L23 21M9 21L23 11M13 9L16 12L19 9M13 23L16 20L19 23',
  axe:'M4 26L20 10L23 13L7 29ZM11 4Q15 8 21 7L24 4L28 8L25 11Q24 17 28 21Q20 20 16 16Q12 12 11 4ZM18 9L23 14',
  fieldBoost:'M4 3H10V18C10 26 22 26 22 18V3H28V18C28 34 4 34 4 18ZM4 10H10M22 10H28M18 3L14 11H18L14 17',
  coinBag:'M9 3L16 5L23 3L20 10C32 19 32 29 20 29H12C0 29 0 19 12 10ZM10 10H22M16 15L20 20L16 25L12 20Z',
@@ -2069,7 +2137,8 @@ function badge(k){
  if(/^w\d+_/.test(k)){
  let id=+k.slice(1).split('_')[0]
  col=colors[catalog[id][2]]
- d=['arrow','clock',id==28?'blade':id%10,'burst','crystal',5,'disc','boot','magnet','star'][+k.slice(-1)]
+ let i=+k.slice(-1)
+ d=techniques[techName(id,i)]?.[0]??({0:'arrow',1:'clock',2:id===28?'blade':id%10,4:'crystal',7:'boot'})[i]
  }else if(/^weapon/.test(k)){
  let id=+k.slice(6);d=id==28?'blade':id%10;col=colors[catalog[id][2]]
  }else if(/^(wood|tech|lava)/.test(k))d=['burst','swirl','shield','arrow','blade','magnet','disc','crystal','flame','star'][+k.slice(-1)]
@@ -2195,30 +2264,246 @@ function lootArt(t){
  }
  magnetPull(t);lootSkillArt(t);coinOverlay(t);if(raid?.purse)purseArt(t);else coinGuide()
 }
+// Measured with direct hits, return flights and native elemental damage.
+// Perfect weapons keep the original base power and elemental procs.
+const tuning=[.64,.70,.61,.76,.59,.69,.62,.62,.56,.72,
+              .61,.82,.81,.93,.81,.74,.74,.66,.79,.94]
+function weaponScale(){return tuning[equipped()]??1}
+function nearby(q,r){
+ return en.filter(m=>m.h>0&&D(q,m)<r+m.r).sort((a,b)=>D(a,q)-D(b,q))
+}
+function weaponRay(q,a,len,w,d,col){
+ effect(point(q,a,len),col,9,q)
+ for(let m of en)if(m.h>0&&along(q,m,a,len,w))hit(m,d)
+}
+function fanRays(q,a,n,arc,len,w,d,col){
+ let seen=new Set()
+ for(let i=0;i<n;i++){
+  let dir=a+(i/(n-1)-.5)*arc
+  effect(point(q,dir,len),col,6,q)
+  for(let m of en)if(!seen.has(m)&&m.h>0&&along(q,m,dir,len,w)){
+   seen.add(m);hit(m,d)
+  }
+ }
+}
+function zoneArt(q,kind,n,d,col,r){
+ obj('weaponZone',q,1.6+n*.2,{kind,n,d,col,r,cd:0})
+}
+function stepWeaponZone(o,dt){
+ const {kind,n,r,d,col}=o
+ if(kind==='旋刃')Object.assign(o,{x:p.x,y:p.y})
+ const targets=en.filter(m=>m.h>0&&D(o,m)<r+m.r)
+ if(kind==='吸星')for(let m of targets)if(m!==boss)Object.assign(m,point(m,angle(m,o),Math.min(D(m,o),dt*(75+15*n))))
+ if((o.cd-=dt)>0)return
+ o.cd+=.45
+ if(kind==='蜂巢'){
+  const first=targets.sort((a,b)=>D(o,a)-D(o,b)).slice(0,1+Math.floor(n/2))
+  for(let m of first){effect(m,col,8,o);hit(m,d*.46)}
+  return
+ }
+ for(let m of targets){
+  if(kind==='毒沼')chill(m,.55,'#bdff75')
+  if(kind==='电网'&&m!==boss)m.stun=Math.max(m.stun,.12+n*.025)
+  hit(m,d*(kind==='焰池'?.34:.23))
+ }
+}
+function drawWeaponZone(o,t){
+ let {x,y,r,kind,col,n}=o
+ c.save();c.globalAlpha=Math.min(.86,o.t*4)
+ circle(x,y,r,col+'18');ring(x,y,r,col+'88',1.6)
+ if(kind==='电网'){
+  for(let i=-2;i<=2;i++){
+   let a=r*i/3,h=Math.sqrt(r*r-a*a)
+   line(x+a,y-h,x+a,y+h,col+'88',1.4);line(x-h,y+a,x+h,y+a,col+'88',1.4)
+  }
+ }else if(kind==='蜂巢'){
+  for(let j=-1;j<=1;j++){
+   let u=x+j*8,v=y+Math.sin(6*t+j)*4
+   circle(u-3,v-4,3,'#ceffff');circle(u+3,v-4,3,'#ceffff')
+   circle(u,v,5,'#492742');circle(u+1,v,4,col);line(u,v-4,u,v+4,'#583032',2)
+  }
+ }else for(let j=0;j<4+n;j++){
+  let u=(t+j*.31)%1,a=j*2.4+t*3,q=point(o,a,r*(.35+.6*u))
+  if(kind==='旋刃'||kind==='吸星'){
+   let b=point(o,a,r*(kind==='旋刃'?.91:1-u))
+   ring(x,y,D(o,b),col,2,a-.7,a);glint(b.x,b.y,6,'white')
+  }else if(kind==='毒沼'){
+   circle(q.x,q.y-8*u,3+u*3,col+'66');ring(q.x,q.y-8*u,3+u*3,col,1)
+  }else glint(q.x,q.y-12*u,3+6*u,col)
+ }
+ c.restore()
+}
+// Each technique supplies its own icon, rank preview and combat behavior.
+// Secondary hits call hit/blast directly so they never recursively trigger cards.
+const techniques={
+ 震环:['disc',n=>'以自身为中心震荡两次，外圈半径 '+(120+n*18),(q,n,d,col)=>{
+  blast(p,78,d,col,.23);pulseLater(p,120+n*18,d*.7,col,.29)
+ }],
+ 霜牢:['snow',n=>'冻结半径 '+(40+12*n)+' 内敌人 '+(.25+.1*n).toFixed(2)+' 秒',(q,n,d)=>{
+  let r=40+12*n
+  for(let m of nearby(q,r))freezeTarget(m,.25+.1*n)
+  blast(q,r,d*.6,'#afffff')
+ }],
+ 震地:['震地',n=>'震晕周围小怪 '+(.3+n*.1).toFixed(1)+' 秒并造成伤害',(q,n,d,col)=>blast(q,55+n*12,d,col,.3+n*.1)],
+ 毒沼:['flask',n=>'留下半径 '+(52+n*9)+' 的减速毒沼，持续侵蚀',(q,n,d)=>zoneArt(q,'毒沼',n,d,'#abff69',52+n*9)],
+ 跳雷:['跳雷',n=>'电流依次跳向最多 '+(n+2)+' 个目标',(q,n,d)=>{
+  const seen=new Set()
+  for(let j=0;j<n+2;j++){
+   const m=nearby(q,145).find(m=>!seen.has(m))
+   if(!m)break
+   effect(m,'#adffff',14,j?q:p);hit(m,d*.85);seen.add(m);q=m
+  }
+ }],
+ 碎甲:['arrowhead',n=>'击穿周围护盾，生命低于 '+(20+n*5)+'% 时追加重击',(q,n,d,col)=>{
+  effect(q,col,66)
+  for(let m of nearby(q,66)){m.guard=false;hit(m,d*(m.h<m.max*(.2+.05*n)?2.2:.7))}
+ }],
+ 散叶:['leaf',n=>'在落点向外发射 '+(4+n*2)+' 枚叶刃',(q,n,d,col)=>fanRays(q,angle(p,q),4+2*n,T*(1-1/(4+2*n)),85+n*11,7,d,col)],
+ 焰池:['flame',n=>'点燃地面，持续灼烧 '+(1.6+.2*n).toFixed(1)+' 秒',(q,n,d)=>zoneArt(q,'焰池',n,d,'#ff8040',50+10*n)],
+ 月幕:['shield',n=>'展开月光，免疫伤害 '+(.15+.06*n).toFixed(2)+' 秒',(q,n,d,col)=>{
+  p.inv=Math.max(p.inv,.15+.06*n);effect(p,col,51)
+ }],
+ 星屑:['star',n=>'至多 '+(2+n)+' 名附近敌人脚下先后爆出星屑',(q,n,d,col)=>{
+  nearby(q,148).slice(0,2+n).forEach((m,j)=>pulseLater(m,32+4*n,d*.55,col,.12+j*.11))
+  effect(q,col,38)
+ }],
+ 蜂巢:['蜂巢',n=>'放出蜂群，守卫半径 '+(110+n*16)+' 的区域',(q,n,d)=>zoneArt(q,'蜂巢',n,d,'#ffd75c',110+n*16)],
+ 地裂:['burst',n=>'沿目标方向依次裂开 '+(2+n)+' 道地缝',(q,n,d,col)=>{
+  let a=angle(p,q)
+  for(let j=0;j<n+2;j++)pulseLater(point(q,a,(j-1)*44),36,d*.59,col,.06+j*.095)
+  effect(q,col,22)
+ }],
+ 雷暴:['雷暴',n=>'轰击最强敌人及其周围，半径 '+(42+n*10),(q,n,d)=>{
+  let m=nearby(p,340).sort((a,b)=>b.h-a.h)[0]||q
+  effect(m,'#adffff',18,point(m,-PI/2,175));blast(m,42+10*n,d*1.3,'#adffff',.24)
+ }],
+ 冰径:['冰径',n=>'冰封攻击路径，减速 '+(1+.4*n).toFixed(1)+' 秒',(q,n,d)=>{
+  let a=angle(p,q),len=D(p,q)+50
+  for(let m of en)if(m.h>0&&along(p,m,a,len,14+4*n))chill(m,1+.4*n)
+  weaponRay(p,a,len,14+4*n,d,'#afffff')
+ }],
+ 吸星:['swirl',n=>'生成引力场，牵引半径 '+(84+14*n)+' 内的小怪',(q,n,d)=>zoneArt(q,'吸星',n,d,'#c39aff',84+14*n)],
+ 狙击:['狙击',n=>'锁定最远敌人，距离越远伤害越高，射程 '+(280+n*18),(q,n,d,col)=>{
+  let m=nearby(p,280+n*18).at(-1)||q
+  effect(m,col,17,p);hit(m,d*(1.1+D(p,m)/190))
+ }],
+ 旋刃:['旋刃',n=>'召出 '+(4+n)+' 枚环身飞刃持续切割近敌',(q,n,d,col)=>zoneArt(p,'旋刃',n,d,col,72+9*n)],
+ 散毒:['散毒',n=>'向周围 '+(n+1)+' 名敌人注入三段毒素',(q,n,d)=>{
+  for(let m of nearby(q,160).slice(0,n+1)){
+   obj('weaponVenom',m,1.1,{target:m,cd:.3,d:d*.42,left:3});effect(m,'#baff4b',14,q)
+  }
+ }],
+ 穿云:['穿云',n=>'贯穿一条直线，射程 '+(300+20*n),(q,n,d,col)=>weaponRay(p,angle(p,q),300+20*n,6+2*n,d*1.25,col)],
+ 护心:['heart',n=>'震退身边小怪 '+(30+12*n)+' 点并摧毁近处敌弹',(q,n,d,col)=>{
+  for(let m of nearby(p,96+n*9))if(m!==boss)Object.assign(m,point(m,angle(p,m),30+12*n))
+  shots=shots.filter(s=>s.k!==2||D(s,p)>96+n*9);effect(p,col,96+n*9)
+ }],
+ 汲血:['heart',n=>'汲取生命，恢复 '+(n+1)+' 点，满血时反震',(q,n,d,col)=>{
+  if(p.hp>=p.max)blast(p,126,d,col)
+  else{p.hp=Math.min(p.max,p.hp+n+1);effect(p,'#ff668a',28,q)}
+ }],
+ 箭雨:['箭雨',n=>'在目标周围落下 '+(2+n)+' 波箭雨',(q,n,d,col)=>{
+  for(let j=0;j<n+2;j++){
+   let b=point(q,j*2.4,j?40+5*j:0)
+   effect(b,col,8,point(b,-1.85,90));pulseLater(b,41,d*.38,col,.14+j*.09)
+  }
+ }],
+ 重锤:['重锤',n=>'在目标脚下延迟砸落巨锤，半径 '+(58+n*13),(q,n,d,col)=>{
+  let r=58+n*13;effect(q,col,r);pulseLater(q,r,d*1.9,col,.44)
+ }],
+ 风墙:['swirl',n=>'吹退前方扇区小怪 '+(40+n*14)+' 点并造成伤害',(q,n,d,col)=>{
+  let a=angle(p,q)
+  for(let m of nearby(p,260))if(Math.cos(angle(p,m)-a)>.4){
+   if(m!==boss)Object.assign(m,point(m,a,40+n*14))
+   hit(m,d*.8)
+  }
+  for(let j=-2;j<=2;j++)effect(point(p,a+j*.44,160),col,18,p)
+ }],
+ 电网:['disc',n=>'铺设半径 '+(54+n*12)+' 的电网，反复麻痹小怪',(q,n,d)=>zoneArt(q,'电网',n,d,'#baadff',54+12*n)],
+ 棱镜:['棱镜',n=>'主光束分裂，折射至附近 '+(1+n)+' 名敌人',(q,n,d,col)=>{
+  effect(q,col,30,p);hit(q,d)
+  for(let m of nearby(q,185).filter(m=>m!==q).slice(0,1+n)){effect(m,col,13,q);hit(m,d*.66)}
+ }],
+ 聚爆:['magnet',n=>'拉拢半径 '+(80+n*16)+' 内的小怪再引爆',(q,n,d,col)=>{
+  let center={x:q.x,y:q.y}
+  for(let m of nearby(center,80+n*16))if(m!==boss)Object.assign(m,point(m,angle(m,center),D(m,center)*.7))
+  effect(center,col,80+n*16);pulseLater(center,65+n*5,d*1.5,col,.25)
+ }],
+ 弹群:['rocket',n=>'向前扇射 '+(3+n*2)+' 枚穿透弹',(q,n,d,col)=>fanRays(p,angle(p,q),3+n*2,1.1+.16*n,295,7,d*1.2,col)],
+ 追斩:['追斩',n=>'冲击最多 '+(n+1)+' 名残血敌人，优先斩杀弱者',(q,n,d,col)=>{
+  let from=p
+  for(let m of nearby(p,282).sort((a,b)=>a.h-b.h).slice(0,n+1)){
+   effect(m,col,17,from);hit(m,d*(m.h<m.max*.35?1.6:.8));from=m
+  }
+ }],
+ 星落:['星落',n=>'预判落点，陨星双重轰击半径 '+(55+11*n)+' 的区域',(q,n,d,col)=>{
+  let b=point(q,angle(q,p),Math.min(38,D(q,p)*.25))
+  effect(b,col,30,point(b,-1.15,130))
+  for(let t of [.18,.52])pulseLater(b,55+11*n,d*.92,col,t)
+ }],
+ 幻舞:['幻舞',n=>'扰乱身边 '+(n+2)+' 名敌人，眩晕小怪并造成伤害',(q,n,d,col)=>{
+  for(let m of nearby(p,245).slice(0,n+2)){
+   if(m!==boss)m.stun=Math.max(m.stun,.35+.1*n)
+   hit(m,d*.8);effect(m,col,18,p)
+  }
+ }],
+ 连闪:['battery',n=>'闪电沿路径轰击，向后延伸 '+(n*32)+' 点',(q,n,d)=>{
+  let dir=angle(p,q),len=D(p,q)+n*32
+  weaponRay(p,dir,len,10,d,'#adffff')
+  pulseLater(point(p,dir,len),56,d,'#adffff',.22)
+ }],
+ 飞叶:['飞叶',n=>'从两侧交叉切割，刃宽 '+(12+4*n),(q,n,d,col)=>{
+  for(let s of [-1,1]){
+   let dir=angle(p,q)+s*.8
+   weaponRay(point(q,dir,-105),dir,210,6+2*n,d*.63,col)
+  }
+ }]
+}
+const techniqueSound={
+ 震环:'ring',霜牢:'ice',震地:'hammer',毒沼:'venom',跳雷:'spark',碎甲:'crack',散叶:'fan',焰池:'burst',
+ 月幕:'shield',星屑:'star',蜂巢:'hive',地裂:'smash',雷暴:'light',冰径:'snow',吸星:'well',狙击:'cannon',
+ 旋刃:'orbit',散毒:'venom',穿云:'rush',护心:'shield',汲血:'drain',箭雨:'fan',重锤:'hammer',风墙:'gust',
+ 电网:'spark',棱镜:'light',聚爆:'well',弹群:'cannon',追斩:'rush',星落:'meteor',幻舞:'bats',连闪:'light',飞叶:'gust'
+}
+function triggerTechniques(q,onHit){
+ if(!q||q.crate)return
+ const id=equipped(),col=colors[catalog[id][2]]
+ for(let i of onHit?[3,6]:[5,8,9]){
+  let key='w'+i,n=p[key]
+  if(!n)continue
+  let {rounds,cooldown}=techRules[i]
+  if(onHit){
+   if(timers[key]>clock)continue
+   timers[key]=clock+cooldown
+  }else if(p.autoRounds%rounds)continue
+  let d=(8+4*n)*[.64,.84,1][tier()]*(i===9?1.35:1)
+  let name=techName(id,i)
+  sound(techniqueSound[name])
+  techniques[name][2](q,n,d,col)
+ }
+}
 function wHit(m,dmg,main){
  if(!m||m.h<=0)return
- let el=catalog[equipped()][2],color=colors[el],k=p.w4
- hit(m,dmg*(el=='穿甲'?1.16+k*.03:1));effect(m,color,14)
+ let el=catalog[equipped()][2],color=colors[el],k=p.w4,scale=weaponScale()
+ hit(m,dmg*scale*(el=='穿甲'?1.16+k*.03:1));effect(m,color,14)
  if(m.crate||!main)return
  let a=angle(p,m)
  if(el=='寒霜')m.slow=1.1+k*.18
  if(el=='震荡'&&m!==boss)m.stun=.24+k*.065
  if(el=='疾风'&&m!==boss)Object.assign(m,point(m,a,29+k*8))
- if(el=='剧毒'||el=='蜂毒')m.toxin={left:3,cd:.25,n:2+k}
- if(el=='电击'){let q=en.find(q=>q!==m&&q.h>0&&D(q,m)<110+k*12);if(q){hit(q,6+k);effect(q,color,15,m)}}
- if(el=='灼烧')pulseLater(m,49+k*7,6+k,color)
+ if(el=='剧毒'||el=='蜂毒')m.toxin={left:3,cd:.25,n:(2+k)*scale}
+ if(el=='电击'){let q=en.find(q=>q!==m&&q.h>0&&D(q,m)<110+k*12);if(q){hit(q,(6+k)*scale);effect(q,color,15,m)}}
+ if(el=='灼烧')pulseLater(m,49+k*7,(6+k)*scale,color)
  if(equipped()===28){
  for(let j=0;j<6;j++){
  let dir=a+j*T/6
  effect(point(m,dir,72+6*k),color,6,m)
  for(let q of en)if(q!==m&&q.h>0&&along(m,q,dir,72+6*k,4))hit(q,6+k)
  }
- }else if(el=='星尘')blast(m,40+6*k,5+k,color)
+ }else if(el=='星尘')blast(m,40+6*k,(5+k)*scale,color)
  if(el=='月光'&&clock>=p.protect){p.inv=Math.max(p.inv,.32+k*.07);p.protect=clock+5;effect(p,color,40)}
  if(el=='吸血'&&clock>=p.protect){p.hp=Math.min(p.max,p.hp+2+k);p.protect=clock+3;effect(p,color,34)}
- if(p.w3){let r=30+p.w3*10;blast(m,r,3+p.w3*2,color);if(p.w3==5)pulseLater(m,r,7,color)}
- if(p.w6){pulseLater(m,36+p.w6*8,3+p.w6,color);if(p.w6>=3)pulseLater(m,36+p.w6*8,3+p.w6,color,.48)}
- if(p.w8&&m!==boss){Object.assign(m,point(m,a,p.w8*18));if(p.w8>=3)m.stun=.36}
+ triggerTechniques(m,true)
 }
 function armStep(dt,near){
  if(!alt())return
@@ -2232,17 +2517,11 @@ function armStep(dt,near){
  p.autoCD=[.43,.78,.65,.51,.31,.79,.92,.49,.48,.73][t]*(1-.08*p.w1)
  p.autoRounds++
  sound(['ice','hammer','gust','spark','star','fan','cannon','rush','light','hive'][t])
- let echo=p.w5&&p.autoRounds%(7-p.w5)==0
- let n=1+p.w0+Number(!!echo)+(t==4||t==9?p.w2:t==5?1:0)
+ let n=1+p.w0+(t==4||t==9?p.w2:t==5?1:0)
  if(t==9)n+=2
- if(p.w9&&p.autoRounds%(10-p.w9)==0){
- for(let j=0;j<4+p.w9*2;j++){
- let a=j*T/(4+p.w9*2);effect(point(p,a,range),color,9,p)
- for(let e of targets)if(along(p,e,a,range,14))hit(e,10+p.w9)
- }}
  for(let i=0;i<n;i++){
  let m=targets[i%targets.length],a=angle(p,m),q=point(p,a+PI/2,((i+1)>>1)*(i%2?-1:1)*11)
- let power=[23,39,17,22,16,14,46,27,25,19][t]*(i?(echo&&i==n-1?.75:.3):1)*(1+.12*tier())*(1+.14*p.w4)
+ let power=[23,39,17,22,16,14,46,27,25,19][t]*(i?.3:1)*(1+.12*tier())*(1+.14*p.w4)
  if(t==3){
  let seen=new Set()
  for(let j=0;m&&j<2+p.w2;j++){
@@ -2254,7 +2533,9 @@ function armStep(dt,near){
  ammo.push({slash:true,a,half,life:.23})
  for(let e of targets)if(Math.cos(angle(p,e)-a)>=Math.cos(half))wHit(e,power,!i&&e===m)
  }else ammo.push({...q,a:angle(q,m),power,d:0,len:Math.max(25,D(q,m)),seen:new Set(),main:i==0,origin:q,target:m,delay:i*.045,side:i%2?1:-1})
- }}
+ }
+ triggerTechniques(targets.find(m=>!m.crate),false)
+ }
  for(let b of ammo){
  if(b.slash){b.dead=(b.life-=dt)<=0;continue}
  if((b.delay-=dt)>0)continue
@@ -2300,6 +2581,7 @@ function armStep(dt,near){
 function armArt(time){
  if(!alt())return
  let t=style(),col=colors[catalog[equipped()][2]]
+ for(let o of objects)if(o.k==='weaponZone')drawWeaponZone(o,time)
  for(let b of ammo){
  if(b.slash){ring(p.x,p.y,(basicRange[world]+p.w7*15)*(1-b.life*3),col,7,b.a-b.half,b.a+b.half);continue}
  if(b.delay>0)continue
@@ -2395,7 +2677,7 @@ function bioTurn(e,dt,world=e.realm){
  if(e.link>0&&d<130){effectLink(e);if(d<55)hurt(10)}
  let v=b&&d>310?220:e.v*(world==2?1.02:1.05)*(e.sprint>0?1.48:e.burrow>0||e.phase>0?1.9:1)
  if(world==2&&d<120+20*p.g10)v*=1-.06*p.g10
- if((e.slow-=dt)>0)v*=.6;if(d>8&&!(e.warn>0))Object.assign(e,point(e,a,dt*v))
+ e.slow-=dt;if(d>8&&!(e.warn>0))Object.assign(e,point(e,a,walkTime(e,dt,e.slow>0?.6:1)*v))
  if(d<e.r+10&&e.burrow<=0)hurt(b?17:10)
 }
 function effectLink(e){if((e.zap||0)<clock){effect(e,'#ed68ff',10,p);e.zap=clock+.22}}
@@ -2559,7 +2841,7 @@ function fence(q){
  if(D(arena,q)>r)Object.assign(q,point(arena,angle(arena,q),r))
 }
 function battlefield(t){
- c.save();c.translate(W/2-p.x,H/2-p.y);lootArt(t);armArt(t)
+ c.save();c.translate(W/2-p.x,H/2-p.y);lootArt(t);armArt(t);frostArt(t)
  if(arena){
  let {x,y,r}=arena
  ring(x,y,r,'#248cff36',13);ring(x,y,r,'#5bbfff',3);ring(x,y,r-4,'#bdffffab',1)
@@ -2740,7 +3022,7 @@ function spawnMixed(){
 // A single weapon per extreme run. Slot choices never write to the permanent loadout.
 const starters=[
  ['星星飞镖','star','damage rate spread pierce'],
- ['冰雪球','snow','blast freeze'],
+ ['冰雪球','snow','blast freeze frostSeal'],
  ['熔岩火球','flame','magma mark chain reload steam charge'],
  ['回旋斧','axe','axe'],
  ['荆棘藤鞭','leaf','g2 g3 g9'],
@@ -2825,7 +3107,7 @@ function fusionTurn(e,a,d,dt){
  return busy
  }
  if(e.cd>0)return false
- if(d>285){Object.assign(e,point(e,a,dt*212));return true}
+ if(d>285){Object.assign(e,point(e,a,walkTime(e,dt)*212));return true}
  const moves=comboAt(e.turn)
  if(moves[0]==='bats'&&(e.waves>=5||en.some(m=>m.minion&&m.h>0)))moves[0]='snow'
  e.combo=moves;e.comboTime=1.65
@@ -3005,7 +3287,7 @@ function purseArt(t){
 }
 
 installMoves()
-function reset(starter=raid?.starter??0){resetCoins();earned=0;coinFX=[];ammo=[];arena=fall=null;arrival=0;rivers=[];lastSound={};nextBeat=beatNo=0;chest=null;owned={};iceReady=false;bag=[];p={x:0,y:0,hp:100+10*bank.up[0],max:100+10*bank.up[0],bonus:10*bank.up[0],autoCD:0,autoRounds:0,protect:0,inv:0,star:0,throw:0,snow:0,pulse:3,bolt:2,damage:0,rate:0,spread:0,pierce:0,blast:0,freeze:0,speed:0,ring:0,light:0,heal:0,armor:0,wardCredit:0,wardLayers:0,bladeCredit:0,bladeCD:0,blades:[],cleanUntil:0,foodUntil:0,magnetFlash:0,wardBlock:0};for(let a of sharedCards)p[a[3]]=0;objects=[];timers={};stasis=webbed=0;guard=false;for(let a of active){p[a[3]]=0;timers[a[3]]=.3}for(let j=0;j<10;j++)p["w"+j]=0;if(world){for(let a of stock()){p[a[3]]=0;timers[a[3]]=0}p.flowers=p.round=p.drone=0;if(world==1)setupLava()}stage=level=1;kills=count=xp=clock=0;need=5;spawn=.2;boss=joy=null;en=[];shots=[];fx=[];raid=null;if(extreme)initExtreme(starter);resetSupplies()}
+function reset(starter=raid?.starter??0){resetCoins();earned=0;coinFX=[];ammo=[];arena=fall=null;arrival=0;rivers=[];lastSound={};nextBeat=beatNo=0;chest=null;owned={};iceReady=false;bag=[];p={x:0,y:0,hp:100+10*bank.up[0],max:100+10*bank.up[0],bonus:10*bank.up[0],autoCD:0,autoRounds:0,protect:0,inv:0,star:0,throw:0,snow:0,pulse:3,bolt:2,damage:0,rate:0,spread:0,pierce:0,blast:0,freeze:0,frostSeal:0,frostHits:0,speed:0,ring:0,light:0,heal:0,armor:0,wardCredit:0,wardLayers:0,bladeCredit:0,bladeCD:0,blades:[],cleanUntil:0,foodUntil:0,magnetFlash:0,wardBlock:0};for(let a of sharedCards)p[a[3]]=0;objects=[];timers={};stasis=webbed=0;guard=false;for(let a of active){p[a[3]]=0;timers[a[3]]=.3}for(let j=0;j<10;j++)p["w"+j]=0;if(world){for(let a of stock()){p[a[3]]=0;timers[a[3]]=0}p.flowers=p.round=p.drone=0;if(world==1)setupLava()}stage=level=1;kills=count=xp=clock=0;need=5;spawn=.2;boss=joy=null;en=[];shots=[];fx=[];raid=null;if(extreme)initExtreme(starter);resetSupplies()}
 reset()
 function panel(m,html){mode=m;joy=null;keys={};ui.id=m=='home'?'cover':m=='loadout'?'loadout':'';ui.innerHTML=html+(['home','pause'].includes(m)?controls():'');syncVolume();pause.hidden=m!='play';document.querySelector('#settle').hidden=!(m=='play'&&afterBattle)}
 function play(){if(audio?.state==="suspended")audio.resume();panel('play','')}
@@ -3031,7 +3313,9 @@ function quitRun(){panel('quit','<h2>退出本局？</h2><p>当前进度不会�
 pause.onclick=stop;onblur=()=>{if(mode=='play')stop()}
 function menu(){extreme=false;challenge=false;reset();panel('home',arrows()+wallet()+(retiredRefund?'<div class="refund">原法杖已下架，已退还 1,000 金币<button onclick="retiredRefund=false;menu()">知道了</button></div>':'')+dock()+'<small>0'+(world+1)+' / 04　'+realms[world]+' · '+['普通','进阶','困难','极限'][world]+'</small><h1>星镖突围</h1><div id=hero></div><p>'+['星镖侠','火角骑士','兔耳森灵','猫耳机械师'][world]+' · '+weaponName()+'<br>无尽和闯关首轮 50 只，每轮加 50，上限 250</p><div class="modes"><button onclick="start(false)">无尽模式<span>一直战斗到倒下</span></button><button onclick="start(true)">闯关模式<span>击败 5 位首领</span></button><button class="limitless" onclick="extremeMenu()">极限无尽模式<span>单武器 · 四境混战</span></button></div><p>拖动移动　/　WASD 或方向键</p>')}
 menu()
+const frostRadius=[0,0,48,76,104,140]
 const cards=[...active,
+['霜','十击冰封','雪球命中减速，每 10 次命中冰冻 0.5 秒','frostSeal',5],
 ['星','星光磨砺','飞镖基础伤害 +20%','damage',4],['流','流星雨','飞镖射速 +15%','rate',4],['双','双翼星芒','两侧各发射一枚 35% 伤害的飞镖','spread',1],['贯','贯星','飞镖多穿过一个目标','pierce',2],['雪','雪花绽放','雪球爆开，周围敌人受到 10 点伤害','blast',2],['冰','冰晶','雪球减速延长 0.5 秒，伤害 +5','freeze',3],['雪','雪橇靴','移动速度 +9%','speed',3],['圣','圣诞钟声','每 5 秒震退身边小怪并造成 14 点伤害','ring',2],['极','极光闪电','每 3 秒落雷攻击最近的 3 个敌人','light',2],['暖','暖心礼物','生命上限 +15，立即恢复 30','max',175],['薄','薄荷糖','每击败 10 只怪物恢复 4 点生命','heal',2],['羊','羊毛围巾','每次受到的伤害减少 2 点','armor',2]]
 function slot(k){return /^w[0-9]+_[0-9]$/.test(k)?'w'+k.slice(-1):k}
 function rank(k){return k=='max'?(p.max-p.bonus-100)/15:p[slot(k)]}
@@ -3116,7 +3400,9 @@ function passiveFX(dt){
  for(let o of objects)if(o.k=='second'&&o.t<=0&&!o.fired){o.fired=true;blast(o,o.r,o.n,o.col)}
 }
 
-function tip(a,n){if(sharedTips[a[3]])return sharedTips[a[3]](n);if(slot(a[3])!==a[3])return weaponTip(+a[3].slice(-1),n);if(n>1&&promotion(a[3],n))return promotion(a[3],n);if(a[3]=='axe')return ['强化回旋斧，掷出和返回各命中一次','斧刃扩大，回程跟随移动','双斧分路投掷，分别回收','双斧再次变大，扫过更宽区域','三把巨斧扇形掷出，追身返回再劈一次'][n-1];if(extreme?cardRealm(a[3])!==0:world)return a[2];
+function tip(a,n){
+ if(a[3]=='frostSeal')return '雪球命中减速，累计命中 10 次，冰冻'+(n===1?'目标':'半径 '+frostRadius[n]+' 内的敌人')+' 0.5 秒'
+ if(sharedTips[a[3]])return sharedTips[a[3]](n);if(slot(a[3])!==a[3])return weaponTip(+a[3].slice(-1),n,a[4]);if(n>1&&promotion(a[3],n))return promotion(a[3],n);if(a[3]=='axe')return ['强化回旋斧，掷出和返回各命中一次','斧刃扩大，回程跟随移动','双斧分路投掷，分别回收','双斧再次变大，扫过更宽区域','三把巨斧扇形掷出，追身返回再劈一次'][n-1];if(extreme?cardRealm(a[3])!==0:world)return a[2];
  let k=a[3],u=n-1
  if(k=='deer')return ['两头驯鹿冲锋，撞飞并眩晕小怪','双鹿变大，撞击范围扩大','四头驯鹿并排冲锋','四头巨鹿，撞击范围再次扩大','八头壮硕驯鹿向八方冲锋'][u]
  return ({
@@ -3184,10 +3470,54 @@ function hurt(n){if(p.inv>0)return;if(iceReady){iceReady=false;p.inv=.85;blast(p
  p.wardLayers--;p.wardBlock=clock+.6;p.inv=.8;effect(p,'#ffda65',68);sound('shield');return
 }
 p.hp-=Math.max(3,(extreme?(n+3)*waveDamage():n+world)-p.armor);if(extreme||world==1)p.counter=1;p.inv=p.armor>=2?1.12:.82;if(p.armor>=3)blast(p,p.armor>=4?133:82,10,'#9dfaff');if(p.armor==5)shots=shots.filter(s=>s.k!=2);beep(110,.16);effect(p,'#ff6363',34)}
-function fire(q,a,k,n){let v=[465,342,146,380][k];shots.push({x:q.x,y:q.y,dx:v*Math.cos(a),dy:v*Math.sin(a),k,n,origin:k<2?{x:q.x,y:q.y}:null,ttl:k==2?3.6:2,seen:new Set()})}
+function walkTime(e,dt,base=1){
+ return dt*Math.min(base,e.chilledUntil>clock?(e===boss?.55:.32):1)
+}
+function chill(e,duration,color='#82e9ff'){
+ e.chillColor=color
+ e.chilledUntil=Math.max(e.chilledUntil||0,clock+duration)
+}
+function freezeTarget(e,duration){
+ e.frozenUntil=Math.max(e.frozenUntil||0,clock+duration)
+ effect(e,'#aeffff',e.r+12)
+}
+function snowImpact(e){
+ // Count direct starter hits across targets, including finishing hits. A burst never feeds itself.
+ chill(e,1.8+.3*(p.frostSeal-1))
+ if(++p.frostHits<10)return
+ p.frostHits=0
+ const r=frostRadius[p.frostSeal]
+ freezeTarget(e,.5)
+ if(r)for(let m of en)if(m!==e&&m.h>0&&D(m,e)<=r)freezeTarget(m,.5)
+ sound('ice');effect(e,'#87edff',r||36)
+}
+function frostArt(t){
+ for(let e of en){
+  let r=e.r+5
+  if(e.frozenUntil>clock){
+   c.save();c.translate(e.x,e.y)
+   pathShape([[0,-r*1.4],[r,-r*.63],[r*.93,r*.56],[0,r],[-r*.93,r*.56],[-r,-r*.63]],'#54ccff66','#cfffff',2)
+   for(let i of [-1,1]){
+    pathShape([[0,r],[i*r*.93,r*.56],[i*r*.55,-r*.06]],'#76e9ffac','#beffff',1)
+    line(i*r*.55,-r*.06,0,-r*1.4,'#d5ffffac',1)
+    glint(i*r*.84,-r*.67,4+2*Math.sin(18*t+i),'#ffffff')
+   }
+   c.restore()
+  }else if(e.chilledUntil>clock){
+   ring(e.x,e.y,r,e.chillColor,2,.22,PI-.22)
+   for(let i=-1;i<=1;i++)glint(e.x+i*r*.55,e.y+r+2*Math.cos(6*t+i),3,e.chillColor)
+  }
+ }
+}
+function fire(q,a,k,n,starterSnow=false){let v=[465,342,146,380][k];shots.push({x:q.x,y:q.y,dx:v*Math.cos(a),dy:v*Math.sin(a),k,n,starterSnow,origin:k<2?{x:q.x,y:q.y}:null,ttl:k==2?3.6:2,seen:new Set()})}
 function advanceObjects(dt,near){
  for(let o of objects){
  o.age+=dt;o.t-=dt
+ if(o.k==='weaponZone')stepWeaponZone(o,dt)
+ if(o.k==='weaponVenom'){
+  if(o.target.h<=0)o.t=0
+  else if((o.cd-=dt)<=0){hit(o.target,o.d);effect(o.target,'#baff4b',12);o.cd+=.3;if(!--o.left)o.t=0}
+ }
  if(o.k=='moving')advance(o,dt)
  if(o.k=='spit')flySpit(o,dt)
 if(o.k=="mallet"&&o.t<=0)blast(o,65,20,"#ffd468")
@@ -3262,7 +3592,7 @@ if(afterBattle){
  return
 }
 supplies(dt);if(arrival){en=en.filter(e=>e.h>0);return}
-if(boss&&!boss.kind.moves.includes('bats')&&(boss.summonCD-=dt)<=0)reinforcements(boss)
+if(boss&&!(boss.frozenUntil>clock)&&!boss.kind.moves.includes('bats')&&(boss.summonCD-=dt)<=0)reinforcements(boss)
 if(!arena&&(spawn-=dt)<=0&&en.length<enemyLimit){
 if(extreme){
  // A single starter needs time to earn the first skill cards. Increase pressure after each boss.
@@ -3293,7 +3623,7 @@ if(useStarter(0)&&p.star<=0){sound("star");p.thrown=clock;p.star=(extreme ? .37:
  if(p.rate==5)fire(p,a+PI,0,.7*n)}
 if(p.spread)for(let i of p.spread==5?[1,2,3,4,5,6,7]:p.spread>=3?[-2,-1,1,2]:[-1,1])fire(p,a+i*(p.spread==5?PI/4:p.spread>=2?.34:.23),0,n*(.25+p.spread*.1))
 if(p.spread==4)fire(p,a+PI,0,.6*n)}
-if(useStarter(1)&&p.snow<=0){sound("ball");p.snow=extreme ? .28:1.68;for(let j of p.freeze==5?[-2,-1,0,1,2]:p.freeze>=4?[-1,0,1]:p.freeze>=2?[-.5,.5]:[0])fire(p,angle(p,target)+j*.24,1,9+5*p.freeze)}
+if(useStarter(1)&&p.snow<=0){sound("ball");p.snow=extreme ? .28:1.68;for(let j of p.freeze==5?[-2,-1,0,1,2]:p.freeze>=4?[-1,0,1]:p.freeze>=2?[-.5,.5]:[0])fire(p,angle(p,target)+j*.24,1,9+5*p.freeze,true)}
 }
 if(near.length){
 if(p.light&&p.bolt<=0){sound("light");p.bolt=3;for(let e of near.slice(0,2+p.light)){if(p.light>=3)blast(e,45,6,'#adffff',p.light==5?.5:0);effect(e,'#adffff',25,{x:e.x+24,y:e.y-180});hit(e,5+6*p.light)}}
@@ -3301,6 +3631,7 @@ if(p.ring&&p.pulse<=0&&D(near[0],p)<100){sound("ring");p.pulse=5;let radius=95+2
 }
 for(let e of en){
 if(e.h<=0||stasis>0&&e!==boss)continue
+if(e.frozenUntil>clock){e.stun=Math.max(0,e.stun-dt);e.flash-=dt;e.slow-=dt;continue}
 if(e.fusion){e.warn=Math.max(0,(e.warn||0)-dt)}
 else if(e.realm===1){lavaTurn(e,dt);continue}
 else if(e.realm>=2){bioTurn(e,dt);continue}
@@ -3315,9 +3646,9 @@ if(k==11&&d<215&&e.cd<=0){obj('strike',target,.95,{owner:e});e.stun=.95;e.cd=5;c
 if(b&&(e.fusion?fusionTurn(e,a,d,dt):bossTurn(e,a,d,dt)))continue
 if(k==2&&e.shot<=0&&d<315){e.roar=clock+.4;fire(e,a,2,10);e.shot=3.3}
 if(e.wind>0){if((e.wind-=dt)<=0)e.dash=.46}
-else if(e.dash>0){e.dash-=dt;Object.assign(e,point(e,e.dir,dt*410));if(e.dash<=0&&b){effect(e,'#ff6759',72);if(D(e,p)<72)hurt(20)}}
+else if(e.dash>0){e.dash-=dt;Object.assign(e,point(e,e.dir,walkTime(e,dt)*410));if(e.dash<=0&&b){effect(e,'#ff6759',72);if(D(e,p)<72)hurt(20)}}
 else if(k==3&&e.cd<=0&&d<225){e.wind=.8;e.dir=a;e.cd=4.3}
-else if(d>8&&(![2,8,10].includes(k)||d>185)){Object.assign(e,point(e,a+(k==5?.98*Math.sin(clock*4+e.seed):0),dt*e.v*(e.slow>0?(b?.8:.48):1)))}
+else if(d>8&&(![2,8,10].includes(k)||d>185)){Object.assign(e,point(e,a+(k==5?.98*Math.sin(clock*4+e.seed):0),walkTime(e,dt,e.slow>0?(b?.8:.48):1)*e.v))}
 if(D(e,p)<e.r+11)hurt(types[k][3])}
 advanceObjects(dt,near)
 for(let s of shots){if(stasis>0&&s.k==2)continue;s.x+=dt*s.dx;s.y+=dt*s.dy;s.ttl-=dt
@@ -3327,7 +3658,7 @@ smashAround(s,!s.k&&p.damage>=2?(p.damage>=4?14:11):8)
 for(let e of en){if(e.h<=0||(s.origin&&!inReach(e,s.origin))||s.seen.has(e)||D(s,e)>e.r+(!s.k&&p.damage>=2?(p.damage>=4?14:11):8))continue
 s.seen.add(e);hit(e,s.n)
 if(!s.k){if(p.damage>=3)blast(e,p.damage==5?72:36,4,'#ffe47b');if(p.pierce>=3)e.slow=.6;if(p.pierce==5&&e!=boss)e.stun=.25}
-if(s.k==1){if(p.blast)sound('spark');e.slow=1.6+.5*p.freeze;if(p.freeze>=3&&e!=boss)e.stun=.45;let r=p.blast?64+p.blast*11:24;effect(s,'#afffff',r);if(p.blast>=4)pulseLater(s,r,7,'#acffff');if(p.blast)for(let other of en)if(e!=other&&D(s,other)<r){hit(other,10*p.blast);if(p.blast>=3)other.slow=1;if(p.blast==5&&other!=boss)other.stun=.6}}
+if(s.k==1){if(s.starterSnow&&p.frostSeal)snowImpact(e);if(p.blast)sound('spark');e.slow=1.6+.5*p.freeze;if(p.freeze>=3&&e!=boss)e.stun=.45;let r=p.blast?64+p.blast*11:24;effect(s,'#afffff',r);if(p.blast>=4)pulseLater(s,r,7,'#acffff');if(p.blast)for(let other of en)if(e!=other&&D(s,other)<r){hit(other,10*p.blast);if(p.blast>=3)other.slow=1;if(p.blast==5&&other!=boss)other.stun=.6}}
 if(s.k==1||s.seen.size>p.pierce){s.ttl=0;break}}}
 shots=shots.filter(s=>s.ttl>0);en=en.filter(e=>e.h>0);fx=fx.filter(f=>(f.t-=dt)>0)
 fence(p);if(arena)for(let m of en)fence(m)
