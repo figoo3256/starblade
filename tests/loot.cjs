@@ -50,7 +50,7 @@ function testLoot(){
     fresh()
     for(let lv=0;lv<=5;lv++){
       bank.up[3]=lv
-      const radius=56+24*lv
+      const radius=80+24*lv
       assert.equal(magnetReach(lv),radius)
       resetCoins()
       for(let dx of [radius,radius+1]){
@@ -63,7 +63,7 @@ function testLoot(){
     // A magnet on an empty field is left in place.
     spawnItem(p,'magnet');supplies(.01);assert.equal(drops.length,1)
     p.x=5000;supplies(.01);assert.equal(drops.length,1);p.x=0
-    stop();assert(ui.innerHTML.includes('1 / 10 个磁铁'));play()
+    stop();assert(ui.innerHTML.includes('地图和木箱磁铁 1 / 5'));play()
     reward({x:1,y:1})
     for(let i=0;i<500;i++)reward({x:900+i*10,y:-7000+i})
     boss={x:-10000,y:4300};reward(boss);boss=null
@@ -76,7 +76,7 @@ function testLoot(){
     assert.equal(coinTiles.size+looseCoins.length+flyingCoins.length+crownCoins.length+coinsLeft,0)
     frames(90);assert.equal(earned,552)
     // Alternate map spawns with crates. Removing items must not replenish the budget.
-    for(let i=1;i<10;i++){
+    for(let i=1;i<5;i++){
       drops=[];crates=[]
       if(i%2){
         forceRandom(.1);dropCD=0;supplies(.1)
@@ -89,7 +89,7 @@ function testLoot(){
     drops=[];forceRandom(.1);dropCD=0;supplies(.1)
     spawnItem(p,'magnet')
     assert(!drops.some(d=>d.kind==='magnet'))
-    assert.equal(magnetsSpawned,10)
+    assert.equal(magnetsSpawned,5)
     assert.equal(counts().magnet,undefined)
     for(let i=0;i<8;i++)for(let kind of ['meat','bomb'])spawnItem({x:125,y:0},kind)
     assert.equal(drops.filter(d=>d.kind==='meat').length,5)
@@ -113,7 +113,109 @@ function testLoot(){
     p.x=-125;frames(1)
     assert.equal(earned,50)
     frames(80);assert.equal(mode,'win')
-    console.log('Passed map',world+1,'including all weapons, crate odds, pickups, limits and final boss')
+    // All 4 default decks and all purchased loadouts include each universal card once.
+    for(let id=-1;id<30;id++){
+      fresh(id)
+      for(let card of sharedCards){
+        const k=card[3]
+        assert.equal(deck().filter(a=>a[3]===k).length,1)
+        assert.equal(rank(k),0)
+        assert.equal(new Set([1,2,3,4,5].map(n=>tip(card,n))).size,5)
+        assert(picture(k).includes('<svg'))
+      }
+    }
+    fresh()
+    for(let card of sharedCards){
+      const k=card[3]
+      for(let n=1;n<=5;n++){
+        mode='pick';choose(k)
+        assert.equal(rank(k),n)
+      }
+      mode='pick';choose(k);assert.equal(rank(k),5)
+      play()
+    }
+    for(let j=0;j<8;j++){
+      xp=need;upgrade()
+      assert.equal(mode,'pick')
+      for(let a of sharedCards)assert(!ui.innerHTML.includes(a[1]))
+      play()
+    }
+    fresh();forceRandom(.99999);xp=need;upgrade()
+    assert(ui.innerHTML.includes('四图通用'))
+    assert(ui.innerHTML.includes('金币飞刃'))
+    choose('coinBlade');assert.equal(rank('coinBlade'),1)
+    function pile(n,x){
+      for(let i=0;i<n;i++){
+        onFloor({x,y:0,value:1,phase:0});coinsLeft++
+      }
+    }
+    fresh()
+    pile(60,80);pile(1,81);updateCoins(.01)
+    assert.equal(flyingCoins.length,8)
+    frames(120);assert.equal(earned,60);assert.equal(coinsLeft,1)
+    for(let lv=0;lv<=5;lv++){
+      for(let n=0;n<=5;n++){
+        fresh();bank.up[3]=lv;p.fieldBoost=n;p.coinBag=n
+        const r=Math.round((80+lv*24)*[100,115,130,150,170,200][n]/100)
+        const batch=n===5?120:[8,12,16,20,24,32][lv]+4*n
+        pile(120,r);pile(1,r+1)
+        updateCoins(.01)
+        assert.equal(flyingCoins.length,batch)
+        assert.equal(pullDelay,(18-2*n)/100)
+        frames(220);assert.equal(earned,120);assert.equal(coinsLeft,1)
+      }
+    }
+    fresh()
+    p.goldWard=5;p.coinBlade=5
+    pile(50,8000);spawnItem(p,'magnet');supplies(.01)
+    assert.equal(earned,50);assert.equal(p.wardLayers,2);assert.equal(p.bladeCredit,15)
+    for(let i=2;i>0;i--){
+      p.inv=0;hurt(10);assert.equal(p.hp,100);assert.equal(p.wardLayers,i-1)
+    }
+    p.inv=0;hurt(10);assert(p.hp<100)
+    add(0);const foe=en[0]
+    Object.assign(foe,{x:130,y:0,h:500,max:500,v:0})
+    p.star=p.snow=p.throw=10
+    frames(1);assert.equal(p.blades.length,5)
+    frames(22);assert(foe.h<500);assert(foe.stun>0)
+    assert.equal(bank.coins,50);assert.equal(p.blades.length,0)
+    fresh()
+    p.hp=10;p.inv=0;p.burning=1;webbed=1;p.rations=5
+    spawnItem(p,'meat');supplies(.01)
+    assert.equal(p.hp,55);assert.equal(p.burning+webbed,0);assert.equal(p.inv,2)
+    // Quotas cannot displace the boss's two guaranteed items, even in long endless runs.
+    for(let campaign of [true,false]){
+      fresh();challenge=campaign;crates=[]
+      for(let i=0;i<5;i++){
+        spawnItem({x:-300,y:i*35},'magnet')
+        spawnItem({x:420,y:i*35},'meat')
+      }
+      assert(!availableDrop('magnet'));assert(!availableDrop('meat'))
+      let waves=campaign?5:12
+      for(let i=1;i<=waves;i++){
+        add(6);const b=boss
+        Object.assign(b,{x:185,y:0,guard:false})
+        hit(b,1e6);hit(b,1e6)
+        assert.equal(drops.filter(d=>d.kind==='meat').length,5)
+        assert.equal(drops.filter(d=>d.kind==='magnet').length,5+i)
+        assert.equal(drops.filter(d=>d.royal&&d.kind==='magnet').length,i)
+        assert.equal(drops.filter(d=>d.royal&&d.kind==='meat'&&D(b,d)<75).length,1)
+        assert.equal(crownCoins.length,i)
+        assert.equal(kills,i)
+        frames(62);assert.equal(mode,'chest');openChest();claim()
+        assert.equal(afterBattle,campaign&&i===5)
+        assert(drops.some(d=>d.royal&&d.kind==='meat'))
+        if(i<waves)for(let d of drops)if(d.royal)d.x=600
+      }
+      p.hp=10
+      const meat=drops.find(d=>d.kind==='meat'&&d.royal&&d.x<220)
+      p.x=meat.x;p.y=meat.y;frames(1);assert.equal(p.hp,30)
+      const mag=drops.find(d=>d.kind==='magnet'&&d.royal&&d.x<220)
+      p.x=mag.x;p.y=mag.y;frames(1)
+      assert.equal(earned,waves*50);assert.equal(coinsLeft,0)
+      frames(90);assert.equal(mode,campaign?'win':'play')
+    }
+    console.log('Passed map',world+1,'including weapons, drops, all card ranks, campaign and 12 endless bosses')
   }
 }
 vm.runInNewContext(game+';\n('+testLoot.toString()+')()',context)
