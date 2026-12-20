@@ -1548,18 +1548,22 @@ let earned=0,drops=[],dropCD=0,ammo=[],coinFX=[]
 // Settled coins stay in world coordinates until collected or the run ends.
 const lootCell=320,coinTiles=new Map(),coinSprites=new Map()
 let looseCoins=[],flyingCoins=[],pullDelay=0,coinsLeft=0,afterBattle=false
-// Both permanent pickup upgrades and the current run's cards contribute.
+// Strong Field handles attraction. Treasure Bag only pays out on collected gold.
 const fieldBonus=[0,15,30,50,70,100]
 const magnetReach=(lv,stars=0)=>Math.round((80+24*lv)*(100+fieldBonus[stars])/100)
 const magnetBatch=(lv,stars=0)=>stars===5?Infinity:[8,12,16,20,24,32][lv]+4*stars
 const pullInterval=stars=>(18-2*stars)/100
+const bagStep=10
+function pullInfo(stars){
+ const batch=magnetBatch(bank.up[3],stars)
+ return '每 '+pullInterval(stars)+' 秒吸取'+(isFinite(batch)?' '+batch+' 枚':'范围内全部金币')
+}
 const wardCost=stars=>35-4*stars
 const wardLimit=stars=>stars===5?2:1
 const meatPercent=stars=>20+5*stars
 const bladeCost=15
 function pickupSummary(){
- const lv=bank.up[3],batch=magnetBatch(lv,p.coinBag)
- return '吸金半径 '+magnetReach(lv,p.fieldBoost)+' · '+(isFinite(batch)?'每批 '+batch+' 枚':'范围内全部吸取')
+ return '吸金半径 '+magnetReach(bank.up[3],p.fieldBoost)+' · '+pullInfo(p.fieldBoost)
 }
 const sharedCards=[
  ['磁','强力磁场','','fieldBoost'],
@@ -1569,8 +1573,8 @@ const sharedCards=[
  ['刃','金币飞刃','','coinBlade']
 ]
 const sharedTips={
- fieldBoost:n=>'常驻 · 吸金半径'+(n===5?'翻倍':'增加 '+fieldBonus[n]+'%')+'，达到 '+magnetReach(bank.up[3],n)+'（含永久强化）',
- coinBag:n=>'常驻 · '+(n===5?'一次吸取范围内全部金币':'每批吸取 '+magnetBatch(bank.up[3],n)+' 枚金币')+'，间隔 '+pullInterval(n)+' 秒',
+ fieldBoost:n=>'吸金半径'+(n===5?'翻倍':'增加 '+fieldBonus[n]+'%')+'，达到 '+magnetReach(bank.up[3],n)+'，'+pullInfo(n),
+ coinBag:n=>'每拾取 '+bagStep+' 金币额外获得 '+n+' 金币，首领大金币可触发 5 次',
  goldWard:n=>'每捡到 '+wardCost(n)+' 金币抵挡一次攻击'+(n===5?'，可叠两层':'，最多一层'),
  rations:n=>'吃肉恢复 '+meatPercent(n)+'% 生命'+(n>=3?'，清除灼烧和减速':'')+(n===5?'，无敌 2 秒':''),
  coinBlade:n=>'每拾取 '+bladeCost+' 金币，近敌时自动发射 '+n+' 枚飞刃'+(n>=3?'，眩晕小怪':'')+(n===5?'，命中爆炸':'')
@@ -1633,6 +1637,7 @@ function skillHUD(y){
  label(text,x+52,y-1,13,col);x+=111
  }
  if(p.frostSeal)pill('冰封 '+p.frostHits+'/10','#8af7ff',p.frostHits/10)
+ if(p.coinBag)pill('聚宝 '+p.bagCredit+'/'+bagStep,'#ffcf63',p.bagCredit/bagStep)
  if(p.coinBlade)pill('飞刃 '+bladeStatus(),'#ffdd77',p.bladeCredit/bladeCost)
  if(p.goldWard){
  let cost=wardCost(p.goldWard),full=p.wardLayers>=wardLimit(p.goldWard)
@@ -1711,7 +1716,7 @@ function updateCoins(dt,collect=true){
  if(q.age>=.58){q.x+=q.vx;q.y+=q.vy;onFloor(q);looseCoins.splice(i,1)}
  }
  if(!collect)return
- let lv=bank.up[3],radius=magnetReach(lv,p.fieldBoost),batch=magnetBatch(lv,p.coinBag)
+ let lv=bank.up[3],radius=magnetReach(lv,p.fieldBoost),batch=magnetBatch(lv,p.fieldBoost)
  if((pullDelay-=dt)<=0&&coinTiles.size){
  let close=[]
  aroundCoins(radius,radius,q=>{if(Math.abs(q.x-p.x)<=radius&&Math.abs(q.y-p.y)<=radius&&D(q,p)<=radius)close.push(q)})
@@ -1723,8 +1728,8 @@ function updateCoins(dt,collect=true){
  q.progress=0;q.duration=.13+D(q,p)/1400;flyingCoins.push(q)
  }
  if(close.length){
- pullDelay=pullInterval(p.coinBag)
- if(p.fieldBoost||p.coinBag)p.magnetFlash=clock+.38
+ pullDelay=pullInterval(p.fieldBoost)
+ if(p.fieldBoost)p.magnetFlash=clock+.38
  }
  }
  let amountPicked=0,royal=false
@@ -1802,8 +1807,11 @@ function coinOverlay(t){
  for(let f of coinFX){
  let y=f.y-44-(.72-f.t)*38
  c.save();c.globalAlpha=Math.min(1,f.t*5)
- let w=52+String(f.value).length*8;box(f.x-w/2,y-11,w,22,'#351e0cd9',10);coinArt(f.x-w/2+12,y,7)
- label('+'+f.value,f.x+8,y,f.royal?16:13,'#ffe562');c.restore()
+ let base=52+String(f.value).length*8,extra=f.bonus?57+String(f.bonus).length*8:0,w=base+extra
+ box(f.x-w/2,y-11,w,22,'#351e0ced',10);coinArt(f.x-w/2+12,y,7)
+ label('+'+f.value,f.x+8-extra/2,y,f.royal?16:13,'#ffe562')
+ if(f.bonus)label('聚宝 +'+f.bonus,f.x+base/2-2,y,13,'#95ffc2')
+ c.restore()
  }
 }
 let crownCoins=[]
@@ -1998,12 +2006,20 @@ function supplies(dt){
  drops=drops.filter(d=>!d.used&&(!arena||d.kind!=='bomb'))
 }
 function creditCoins(value,royal){
- bank.coins+=value;earned+=value;save()
+ // Count face value, including crowns and magnet sweeps. Bonuses never charge other skills.
+ let bonus=0
+ if(p.coinBag){
+ p.bagCredit+=value
+ bonus=Math.floor(p.bagCredit/bagStep)*p.coinBag
+ p.bagCredit%=bagStep
+ p.bagEarned+=bonus
+ }
+ bank.coins+=value+bonus;earned+=value+bonus;save()
  if(!afterBattle)chargeLootSkills(value)
  sound(royal?'royalCoin':'coin')
  let last=coinFX.at(-1)
- if(!royal&&last&&!last.royal&&last.t>.4){last.value+=value;last.t=.72;last.x=p.x;last.y=p.y}
- else coinFX.push({x:p.x,y:p.y,t:.72,value,royal})
+ if(!royal&&last&&!last.royal&&last.t>.4){last.value+=value;last.bonus+=bonus;last.t=.72;last.x=p.x;last.y=p.y}
+ else coinFX.push({x:p.x,y:p.y,t:.72,value,bonus,royal})
 }
 // Credit every coin immediately, even mid-bounce. Limit only the visual trails.
 function sweepCoins(){
@@ -3287,7 +3303,7 @@ function purseArt(t){
 }
 
 installMoves()
-function reset(starter=raid?.starter??0){resetCoins();earned=0;coinFX=[];ammo=[];arena=fall=null;arrival=0;rivers=[];lastSound={};nextBeat=beatNo=0;chest=null;owned={};iceReady=false;bag=[];p={x:0,y:0,hp:100+10*bank.up[0],max:100+10*bank.up[0],bonus:10*bank.up[0],autoCD:0,autoRounds:0,protect:0,inv:0,star:0,throw:0,snow:0,pulse:3,bolt:2,damage:0,rate:0,spread:0,pierce:0,blast:0,freeze:0,frostSeal:0,frostHits:0,speed:0,ring:0,light:0,heal:0,armor:0,wardCredit:0,wardLayers:0,bladeCredit:0,bladeCD:0,blades:[],cleanUntil:0,foodUntil:0,magnetFlash:0,wardBlock:0};for(let a of sharedCards)p[a[3]]=0;objects=[];timers={};stasis=webbed=0;guard=false;for(let a of active){p[a[3]]=0;timers[a[3]]=.3}for(let j=0;j<10;j++)p["w"+j]=0;if(world){for(let a of stock()){p[a[3]]=0;timers[a[3]]=0}p.flowers=p.round=p.drone=0;if(world==1)setupLava()}stage=level=1;kills=count=xp=clock=0;need=5;spawn=.2;boss=joy=null;en=[];shots=[];fx=[];raid=null;if(extreme)initExtreme(starter);resetSupplies()}
+function reset(starter=raid?.starter??0){resetCoins();earned=0;coinFX=[];ammo=[];arena=fall=null;arrival=0;rivers=[];lastSound={};nextBeat=beatNo=0;chest=null;owned={};iceReady=false;bag=[];p={x:0,y:0,hp:100+10*bank.up[0],max:100+10*bank.up[0],bonus:10*bank.up[0],autoCD:0,autoRounds:0,protect:0,inv:0,star:0,throw:0,snow:0,pulse:3,bolt:2,damage:0,rate:0,spread:0,pierce:0,blast:0,freeze:0,frostSeal:0,frostHits:0,speed:0,ring:0,light:0,heal:0,armor:0,bagCredit:0,bagEarned:0,wardCredit:0,wardLayers:0,bladeCredit:0,bladeCD:0,blades:[],cleanUntil:0,foodUntil:0,magnetFlash:0,wardBlock:0};for(let a of sharedCards)p[a[3]]=0;objects=[];timers={};stasis=webbed=0;guard=false;for(let a of active){p[a[3]]=0;timers[a[3]]=.3}for(let j=0;j<10;j++)p["w"+j]=0;if(world){for(let a of stock()){p[a[3]]=0;timers[a[3]]=0}p.flowers=p.round=p.drone=0;if(world==1)setupLava()}stage=level=1;kills=count=xp=clock=0;need=5;spawn=.2;boss=joy=null;en=[];shots=[];fx=[];raid=null;if(extreme)initExtreme(starter);resetSupplies()}
 reset()
 function panel(m,html){mode=m;joy=null;keys={};ui.id=m=='home'?'cover':m=='loadout'?'loadout':'';ui.innerHTML=html+(['home','pause'].includes(m)?controls():'');syncVolume();pause.hidden=m!='play';document.querySelector('#settle').hidden=!(m=='play'&&afterBattle)}
 function play(){if(audio?.state==="suspended")audio.resume();panel('play','')}
@@ -3295,7 +3311,7 @@ let challenge=false
 function cleared(){return challenge&&stage>=6}
 function result(){
  let won=cleared()
- panel(won?'win':'over','<small>'+(extreme?'极限无尽模式':challenge?'闯关模式':'无尽模式')+'</small>'+(won?'<h2 class="win">闯关胜利！</h2><p>五位首领全部击败</p>':'<h2>战斗结束</h2>')+'<p><span class=coin></span> 本局拾取 '+earned+' 金币<br>等级 '+level+'　·　击败 '+kills+' 只怪物<br>首领 '+(stage-1)+(challenge?' / 5':' 位')+'　·　用时 '+Math.floor(clock/60)+' 分 '+Math.floor(clock%60)+' 秒</p>'+(won&&chest?'<button onclick="openChest()">开启通关宝箱</button>':'')+'<button onclick="extreme?extremeMenu():start(challenge)">再来一局</button><button class="back" onclick="menu()">返回首页</button>')
+ panel(won?'win':'over','<small>'+(extreme?'极限无尽模式':challenge?'闯关模式':'无尽模式')+'</small>'+(won?'<h2 class="win">闯关胜利！</h2><p>五位首领全部击败</p>':'<h2>战斗结束</h2>')+'<p><span class=coin></span> 本局获得 '+earned+' 金币'+(p.bagEarned?'<br>其中聚宝袋奖励 '+p.bagEarned+' 金币':'')+'<br>等级 '+level+'　·　击败 '+kills+' 只怪物<br>首领 '+(stage-1)+(challenge?' / 5':' 位')+'　·　用时 '+Math.floor(clock/60)+' 分 '+Math.floor(clock%60)+' 秒</p>'+(won&&chest?'<button onclick="openChest()">开启通关宝箱</button>':'')+'<button onclick="extreme?extremeMenu():start(challenge)">再来一局</button><button class="back" onclick="menu()">返回首页</button>')
 }
 function start(isChallenge=false){extreme=false;challenge=isChallenge;enableAudio();reset();play();beep(660,.3)}
 function stop(){
@@ -3303,6 +3319,7 @@ function stop(){
  if(mode!=='play')return
  const info=[pickupSummary(),extreme?extremeCaption()+'<br>每轮木箱、肉、炸弹、磁铁各限 1 个<br>补给保留 20 秒，最后 5 秒闪烁<br>首领战不出炸弹':'地图和木箱磁铁 '+magnetsSpawned+' / '+randomMagnetLimit+' · 首领每次必掉']
  if(extreme)info.push('初始武器 · '+weaponName())
+ if(p.coinBag)info.push('聚宝袋 · 每 '+bagStep+' 金币额外获得 '+p.coinBag+' 金币 · 已奖励 '+p.bagEarned)
  if(p.goldWard)info.push('金币护盾 '+p.wardLayers+' / '+wardLimit(p.goldWard)+' 层'+(p.wardLayers<wardLimit(p.goldWard)?' · 蓄力 '+p.wardCredit+' / '+wardCost(p.goldWard):''))
  if(p.coinBlade)info.push('金币飞刃 · '+Math.floor(p.bladeCredit/bladeCost)+' 轮待发 · 蓄力 '+p.bladeCredit%bladeCost+'/'+bladeCost+'<br>敌人靠近后自动发射，不消耗钱包金币')
  if(p.rations)info.push('野战口粮 · 吃肉恢复 '+meatPercent(p.rations)+'% 生命')

@@ -155,7 +155,7 @@ function testLoot(){
     frames(120);assert.equal(earned,60);assert.equal(coinsLeft,1)
     for(let lv=0;lv<=5;lv++){
       for(let n=0;n<=5;n++){
-        fresh();bank.up[3]=lv;p.fieldBoost=n;p.coinBag=n
+        fresh();bank.up[3]=lv;p.fieldBoost=n
         const r=Math.round((80+lv*24)*[100,115,130,150,170,200][n]/100)
         const batch=n===5?120:[8,12,16,20,24,32][lv]+4*n
         pile(120,r);pile(1,r+1)
@@ -165,6 +165,47 @@ function testLoot(){
         frames(220);assert.equal(earned,120);assert.equal(coinsLeft,1)
       }
     }
+    // Treasure Bag changes income only. Test ordinary pickup, a magnet sweep
+    // (including airborne coins), and boss crowns without stacking bonus credit.
+    for(let n=1;n<=5;n++){
+      fresh();p.coinBag=n;p.goldWard=1;p.coinBlade=1
+      pile(9,80);pile(1,81);updateCoins(.01)
+      assert.equal(flyingCoins.length,8);assert.equal(pullDelay,.18)
+      frames(60)
+      assert.equal(p.bagCredit,9);assert.equal(earned,9)
+      assert.equal(coinsLeft,1);assert.equal(p.magnetFlash,0)
+      pile(10,40);updateCoins(.01)
+      boss={x:1000,y:50};reward(boss);boss=null
+      spawnItem(p,'magnet');supplies(.01)
+      assert.equal(coinsLeft,0)
+      assert.equal(p.bagCredit,0);assert.equal(p.bagEarned,7*n)
+      assert.equal(earned,70+7*n);assert.equal(bank.coins,earned)
+      assert.equal(JSON.parse(localStorage.getItem(saveKey)).coins,earned)
+      assert.equal(p.bladeCredit,70);assert.equal(p.wardLayers,1)
+      assert.equal(coinFX.at(-1).bonus,7*n)
+      frames(60);assert.equal(earned,70+7*n)
+    }
+    fresh()
+    assert.equal(p.bagEarned+p.bagCredit,0)
+    creditCoins(9,false)
+    mode='pick';choose('coinBag')
+    creditCoins(9,false)
+    assert.equal(p.bagCredit,9);assert.equal(p.bagEarned,0)
+    mode='pick';choose('coinBag')
+    creditCoins(1,false)
+    assert.equal(p.bagCredit,0);assert.equal(p.bagEarned,2)
+    assert.equal(coinFX.at(-1).bonus,2)
+    fresh();p.fieldBoost=5;p.coinBag=5
+    pile(41,160);pile(1,161);updateCoins(.01)
+    assert.equal(flyingCoins.length,41);assert.equal(pullDelay,.08)
+    frames(60);assert.equal(earned,61);assert.equal(p.bagCredit,1)
+    stop();assert(ui.innerHTML.includes('已奖励 20'));play()
+    challenge=true;stage=6;afterBattle=true
+    creditCoins(50,true)
+    assert.equal(earned,136);assert.equal(p.bagEarned,45)
+    assert.equal(p.bagCredit,1)
+    result();assert(ui.innerHTML.includes('本局获得 136 金币'))
+    assert(ui.innerHTML.includes('聚宝袋奖励 45 金币'))
     fresh()
     p.goldWard=5;p.coinBlade=5
     pile(50,8000);spawnItem(p,'magnet');supplies(.01)

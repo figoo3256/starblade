@@ -286,6 +286,10 @@ function testExtreme(){
   else spawnItem(p,'magnet')
   frames(1260)
   assert(raid.purse);assert.equal(coinsLeft,0)
+  // The fixed fusion purse is a prize, not an ordinary coin pickup.
+  p.coinBag=5
+  creditCoins(50,true)
+  assert.equal(p.bagEarned,25)
   const before=bank.coins
   assert.equal(raid.cycle,1)
   Object.assign(p,raid.purse)
@@ -294,6 +298,7 @@ function testExtreme(){
   assert.equal(JSON.parse(localStorage.getItem(saveKey)).coins,bank.coins)
   frames(120)
   assert.equal(bank.coins,before+5000)
+  assert.equal(p.bagEarned,25)
   assert.equal(raid.cycle,2);assert.equal(raid.defeated,0)
   assert.equal(raid.order.length,20);assert.equal(raid.starter,3)
   summon();frames(41)
