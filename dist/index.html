@@ -71,12 +71,51 @@ h2 svg{vertical-align:middle}
  #loadout .gearList button{padding-inline:4px;gap:4px;font-size:13px}
  #loadout .gearList em{font-size:11px}
 }
-</style><canvas></canvas><button id=pause hidden>Ⅱ</button><button id=settle hidden onclick="finishSweep()">完成结算</button><main></main>
+/* Match the drawing surface to the visible viewport as mobile browser bars move. */
+canvas,main{height:100dvh}
+main#paused{padding:14px 10px max(14px,env(safe-area-inset-bottom));gap:clamp(8px,2vh,16px)}
+#paused>*{flex:none}
+.runInfo{width:min(396px,95vw);padding:10px 8px;border-radius:14px;background:#071d36df;border:1px solid #7699bf66;max-height:40vh;overflow:auto}
+.runInfo p+p{border-top:1px solid #7eb8e044;margin-top:8px;padding-top:8px;color:#ffdf8d}
+.runActions{display:flex;gap:10px;width:min(360px,92vw)}
+.runActions button{flex:1;padding:13px 2px}
+.saveRun{background:#80eed4;box-shadow:0 5px #168677}
+.runActions svg,#cover .resume svg{width:21px;height:21px;vertical-align:-5px;margin-right:5px}
+#cover .resume{display:flex;align-items:center;justify-content:center;gap:12px;width:min(392px,91vw);padding:9px 10px;margin:2px 0;background:linear-gradient(140deg,#163d61,#102548);color:#fff5cb;border:1px solid #ffda69;box-shadow:0 4px #051938;text-align:left}
+#cover .resume svg{width:32px;height:32px;color:#ffda69;margin:0}
+#cover .resume span{display:block;font-size:14px;color:#cef7ff;line-height:1.5}
+#cover:has(.resume) #hero{height:clamp(54px,16vh,138px)}
+@media(max-height:680px){#cover:has(.resume) #hero{height:10vh}#cover .resume{padding:5px 10px}}
+@media(max-height:480px){.runInfo{max-height:32vh}#paused h2{font-size:20px}.runActions button{padding:9px 2px}}
+</style><canvas></canvas><button id=pause aria-label="暂停游戏" hidden>Ⅱ</button><button id=settle hidden onclick="finishSweep()">完成结算</button><main></main>
 <script>
 const canvas=document.querySelector('canvas'),c=canvas.getContext('2d'),ui=document.querySelector('main'),pause=document.querySelector('#pause'),PI=Math.PI,T=2*PI,R=Math.random,D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x),point=(p,a,d)=>({x:p.x+Math.cos(a)*d,y:p.y+Math.sin(a)*d})
 let W,H,z,mode='home',p,en,shots,fx,boss,stage,kills,count,level,xp,need,spawn,clock,last=0,joy,keys={},audio
-function resize(){let d=Math.min(2,devicePixelRatio);canvas.width=innerWidth*d;canvas.height=innerHeight*d;z=Math.min(innerWidth/420,innerHeight/440,1.42);W=innerWidth/z;H=innerHeight/z;c.setTransform(z*d,0,0,z*d,0,0)}
-onresize=resize;resize()
+let viewWidth=0,viewHeight=0,viewDpr=0
+function resize(){
+ const rect=canvas.getBoundingClientRect?.()
+ const {width:w,height:h}=rect?.width!=null&&rect?.height!=null?rect:{width:innerWidth,height:innerHeight}
+ const d=Math.min(2,globalThis.devicePixelRatio||1)
+ // A hidden/restoring tab can briefly have a zero-sized layout.
+ if(!(w>0&&h>0)||w===viewWidth&&h===viewHeight&&d===viewDpr)return
+ viewWidth=w;viewHeight=h;viewDpr=d
+ canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)
+ z=Math.min(w/420,h/440,1.42);W=w/z;H=h/z
+ c.setTransform(canvas.width/W,0,0,canvas.height/H,0,0)
+ joy=null
+}
+function refreshView(){
+ resize()
+ // Mobile browsers can dispatch pageshow or rotation before the final layout.
+ requestAnimationFrame(resize)
+}
+onresize=refreshView
+globalThis.addEventListener?.('pageshow',refreshView)
+globalThis.addEventListener?.('orientationchange',refreshView)
+globalThis.addEventListener?.('focus',refreshView)
+globalThis.visualViewport?.addEventListener('resize',refreshView)
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(resize).observe(canvas)
+resize()
 let musicOn=true,soundOn=true,nextBeat=0,beatNo=0,lastSound={},musicBus,fxBus
 function enableAudio(){
  try{
@@ -125,7 +164,7 @@ function sound(k){
 }
 function controls(){return '<div class="audio"><button onclick="toggleAudio(this,1)">音乐 '+(musicOn?'开':'关')+'</button><button onclick="toggleAudio(this,0)">音效 '+(soundOn?'开':'关')+'</button></div>'}
 function toggleAudio(el,m){if(m)musicOn=!musicOn;else soundOn=!soundOn;enableAudio();syncVolume();el.textContent=(m?'音乐 ':'音效 ')+((m?musicOn:soundOn)?'开':'关');if(!m)beep(660)}
-document.onvisibilitychange=()=>{if(document.hidden&&mode=='play')stop();syncVolume()}
+document.onvisibilitychange=()=>{if(document.hidden&&mode=='play')stop();if(!document.hidden)refreshView();syncVolume()}
 
 const active=[
 ['双','双鹿冲锋','每 7 秒召唤两头驯鹿，撞飞并眩晕小怪','deer',1,7],
@@ -1546,7 +1585,8 @@ function improve(i){
 }
 let earned=0,drops=[],dropCD=0,ammo=[],coinFX=[]
 // Settled coins stay in world coordinates until collected or the run ends.
-const lootCell=320,coinTiles=new Map(),coinSprites=new Map()
+const lootCell=320,coinSprites=new Map()
+let coinTiles=new Map()
 let looseCoins=[],flyingCoins=[],pullDelay=0,coinsLeft=0,afterBattle=false
 // Strong Field handles attraction. Treasure Bag only pays out on collected gold.
 const fieldBonus=[0,15,30,50,70,100]
@@ -3078,7 +3118,7 @@ function startExtreme(id){
  if(mode!=='loadout'||!Number.isInteger(id)||id<0||id>=starters.length&&!bank.bought[id-starters.length])return
  extreme=true;challenge=false;enableAudio();reset(id);play();sound('burst')
 }
-function equipped(){return extreme&&raid?raid.starter-starters.length:bank.selected}
+function equipped(){return extreme&&raid?raid.starter-starters.length:(p?.runWeapon??bank.selected)}
 function useStarter(index){return extreme?raid.starter===index:!alt()}
 function nativeArms(realm){
  return extreme?Math.floor(raid.starter/2)===realm:!alt()
@@ -3302,11 +3342,132 @@ function purseArt(t){
  c.restore()
 }
 
+// A run is a single structured clone. Projectiles, targets, bosses, coin tiles,
+// hit sets and lava trails keep their shared references, including Map keys.
+// Account gold and purchases live independently in the permanent save.
+let resumeInfo=null
+function snapshotRun(){
+ return {
+  version:1,weapon:equipped(),world,challenge,extreme,raid,
+  p,en,shots,fx,boss,stage,kills,count,level,xp,need,spawn,clock,
+  objects,timers,stasis,guard,webbed,bag,previous,chest,owned,iceReady,rivers,
+  earned,drops,dropCD,ammo,coinFX,coinTiles,looseCoins,flyingCoins,pullDelay,
+  coinsLeft,afterBattle,crownCoins,crates,crateCD,magnetsSpawned,magnetWave,
+  arena,arrival,fall
+ }
+}
+function checkRun(s){
+ if(!s||s.version!==1||!Number.isInteger(s.world)||!realms[s.world]||
+    !Number.isInteger(s.level)||s.level<1||!Number.isInteger(s.stage)||s.stage<1||
+    !Number.isFinite(s.p?.hp)||s.p.hp<=0||!Array.isArray(s.en)||
+    !Array.isArray(s.objects)||!Array.isArray(s.shots)||!s.coinTiles?.values||
+    (s.boss&&!s.en.includes(s.boss))||!Number.isInteger(s.weapon))return false
+ if(s.extreme){
+  if(!Number.isInteger(s.raid?.starter)||s.raid.starter<0||s.raid.starter>=starters.length+catalog.length||
+    s.raid.starter!==starters.length+s.weapon||!s.raid.spent?.has||!Array.isArray(s.raid.order))return false
+ }else if(s.weapon< -1)return false
+ return s.weapon<0||!!(catalog[s.weapon]&&bank.bought[s.weapon])
+}
+function restoreRun(s){
+ ;({world,challenge,extreme,raid,p,en,shots,fx,boss,stage,kills,count,level,xp,need,spawn,clock,
+    objects,timers,stasis,guard,webbed,bag,previous,chest,owned,iceReady,rivers,
+    earned,drops,dropCD,ammo,coinFX,coinTiles,looseCoins,flyingCoins,pullDelay,
+    coinsLeft,afterBattle,crownCoins,crates,crateCD,magnetsSpawned,magnetWave,
+    arena,arrival,fall}=s)
+ // The shop selection can change while this run is suspended.
+ if(!extreme)p.runWeapon=s.weapon
+ lastSound={};nextBeat=beatNo=0
+}
+function runDescription(s){
+ return realms[s.world]+' · '+(s.extreme?'极限无尽':s.challenge?'闯关':'无尽')+' · 等级 '+s.level
+}
+function runStorage(action,state){
+ return new Promise((resolve,reject)=>{
+  let blocked=false
+  const request=indexedDB.open('starblade.runs',1)
+  request.onblocked=()=>{blocked=true;reject(new Error('存档暂时被占用'))}
+  request.onupgradeneeded=()=>request.result.createObjectStore('runs')
+  request.onerror=()=>reject(request.error)
+  request.onsuccess=()=>{
+   const db=request.result
+   if(blocked){db.close();return}
+   let tx,result,failure
+   try{
+    tx=db.transaction('runs',action==='peek'?'readonly':'readwrite')
+    const store=tx.objectStore('runs')
+    tx.onerror=event=>{failure=event.target.error}
+    tx.onabort=()=>reject(failure||tx.error)
+    tx.oncomplete=()=>resolve(result)
+    // add() protects an existing slot even if a second tab saved it.
+    if(action==='save')store.add(state,'paused')
+    else if(action==='replace')store.put(state,'paused')
+    else{
+     const read=store.get('paused')
+     read.onsuccess=()=>{
+      const saved=read.result
+      if(!saved)return
+      if(!checkRun(saved)){result={invalid:true};return}
+      result=action==='take'?saved:runDescription(saved)
+      // Consume once, atomically, so another tab cannot replay rewards.
+      if(action==='take')store.delete('paused')
+     }
+    }
+   }catch(error){reject(error)}
+   finally{db.close()}
+  }
+ })
+}
+async function refreshRunButton(){
+ try{
+  const info=await runStorage('peek')
+  if(info!==resumeInfo){
+   resumeInfo=info
+   if(mode==='home')menu()
+  }
+ }catch{/* Saving reports unavailable storage without preventing normal play. */}
+}
+function resumeButton(){
+ if(!resumeInfo)return ''
+ if(resumeInfo.invalid)return '<p>存档与当前版本或装备不匹配，可另开一局。</p>'
+ return '<button class="resume" onclick="continueRun()"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 8L24 16L12 24Z"/></svg><div>继续上局<span>'+resumeInfo+'</span></div></button>'
+}
+async function saveAndExit(replace=false){
+ if(replace?mode!=='overwrite':!['pause','quit'].includes(mode))return
+ panel('saving','<h2>正在保存本局…</h2>')
+ const state=snapshotRun()
+ try{
+  await runStorage(replace?'replace':'save',state)
+ }catch(error){
+  if(!replace&&error?.name==='ConstraintError'){
+   panel('overwrite','<h2>覆盖之前的存档？</h2><p>保存本局后，只能继续这次战斗。<br>金币、装备和永久强化都会保留。</p><button onclick="saveAndExit(true)">覆盖并退出</button><button class="back" onclick="showPause()">返回暂停菜单</button>')
+  }else showPause('保存失败，本局仍在暂停。请检查浏览器存储权限和剩余空间。')
+  return
+ }
+ resumeInfo=runDescription(state)
+ menu()
+}
+async function continueRun(){
+ if(mode!=='home'||!resumeInfo||resumeInfo.invalid)return
+ enableAudio()
+ panel('loading','<h2>正在恢复战斗…</h2>')
+ let state
+ try{state=await runStorage('take')}
+ catch{
+  panel('loadError','<h2>暂时无法读取进度</h2><p>请检查浏览器存储权限后重试。</p><button onclick="menu()">返回首页</button>')
+  return
+ }
+ if(!state||state.invalid){resumeInfo=state;menu();return}
+ resumeInfo=null
+ restoreRun(state)
+ play()
+ if(document.hidden)stop()
+}
+
 installMoves()
 function reset(starter=raid?.starter??0){resetCoins();earned=0;coinFX=[];ammo=[];arena=fall=null;arrival=0;rivers=[];lastSound={};nextBeat=beatNo=0;chest=null;owned={};iceReady=false;bag=[];p={x:0,y:0,hp:100+10*bank.up[0],max:100+10*bank.up[0],bonus:10*bank.up[0],autoCD:0,autoRounds:0,protect:0,inv:0,star:0,throw:0,snow:0,pulse:3,bolt:2,damage:0,rate:0,spread:0,pierce:0,blast:0,freeze:0,frostSeal:0,frostHits:0,speed:0,ring:0,light:0,heal:0,armor:0,bagCredit:0,bagEarned:0,wardCredit:0,wardLayers:0,bladeCredit:0,bladeCD:0,blades:[],cleanUntil:0,foodUntil:0,magnetFlash:0,wardBlock:0};for(let a of sharedCards)p[a[3]]=0;objects=[];timers={};stasis=webbed=0;guard=false;for(let a of active){p[a[3]]=0;timers[a[3]]=.3}for(let j=0;j<10;j++)p["w"+j]=0;if(world){for(let a of stock()){p[a[3]]=0;timers[a[3]]=0}p.flowers=p.round=p.drone=0;if(world==1)setupLava()}stage=level=1;kills=count=xp=clock=0;need=5;spawn=.2;boss=joy=null;en=[];shots=[];fx=[];raid=null;if(extreme)initExtreme(starter);resetSupplies()}
 reset()
-function panel(m,html){mode=m;joy=null;keys={};ui.id=m=='home'?'cover':m=='loadout'?'loadout':'';ui.innerHTML=html+(['home','pause'].includes(m)?controls():'');syncVolume();pause.hidden=m!='play';document.querySelector('#settle').hidden=!(m=='play'&&afterBattle)}
-function play(){if(audio?.state==="suspended")audio.resume();panel('play','')}
+function panel(m,html){mode=m;joy=null;keys={};ui.id=m=='home'?'cover':m=='loadout'?'loadout':m=='pause'?'paused':'';ui.innerHTML=html+(['home','pause'].includes(m)?controls():'');syncVolume();pause.hidden=m!='play';document.querySelector('#settle').hidden=!(m=='play'&&afterBattle)}
+function play(){resize();if(audio?.state==="suspended")audio.resume();panel('play','')}
 let challenge=false
 function cleared(){return challenge&&stage>=6}
 function result(){
@@ -3317,6 +3478,9 @@ function start(isChallenge=false){extreme=false;challenge=isChallenge;enableAudi
 function stop(){
  if(mode==='pause'){play();return}
  if(mode!=='play')return
+ showPause()
+}
+function showPause(error=''){
  const info=[pickupSummary(),extreme?extremeCaption()+'<br>每轮木箱、肉、炸弹、磁铁各限 1 个<br>补给保留 20 秒，最后 5 秒闪烁<br>首领战不出炸弹':'地图和木箱磁铁 '+magnetsSpawned+' / '+randomMagnetLimit+' · 首领每次必掉']
  if(extreme)info.push('初始武器 · '+weaponName())
  if(p.coinBag)info.push('聚宝袋 · 每 '+bagStep+' 金币额外获得 '+p.coinBag+' 金币 · 已奖励 '+p.bagEarned)
@@ -3324,12 +3488,21 @@ function stop(){
  if(p.coinBlade)info.push('金币飞刃 · '+Math.floor(p.bladeCredit/bladeCost)+' 轮待发 · 蓄力 '+p.bladeCredit%bladeCost+'/'+bladeCost+'<br>敌人靠近后自动发射，不消耗钱包金币')
  if(p.rations)info.push('野战口粮 · 吃肉恢复 '+meatPercent(p.rations)+'% 生命')
  const skills=deck().filter(a=>rank(a[3])).map(a=>a[1]+' '+stars(rank(a[3])))
- panel('pause','<h2>休息一下</h2><p>'+info.join('<br>')+'</p><p style="max-height:33vh;overflow:auto;touch-action:pan-y">'+skills.join('<br>')+'</p><button onclick="play()">继续战斗</button><button class="back" onclick="quitRun()">退出本局</button>')
+ const saveButton='<button class="saveRun" onclick="saveAndExit()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 3H17L21 7V21H3V3ZM8 3V9H16V3M7 21V14H17V21"/></svg>保存并退出</button>'
+ panel('pause','<h2>休息一下</h2><p>'+runDescription({world,extreme,challenge,level})+'</p>'+
+  '<div class="runInfo"><p>'+info.join('<br>')+'</p>'+(skills.length?'<p>'+skills.join('<br>')+'</p>':'')+'</div>'+
+  '<p role="status">'+(error||'保存后可在此浏览器的游戏首页继续上局')+'</p>'+
+  '<div class="runActions"><button onclick="play()">继续战斗</button>'+saveButton+'</div>'+
+  '<button class="back" onclick="quitRun()">放弃本局</button>')
 }
-function quitRun(){panel('quit','<h2>退出本局？</h2><p>当前进度不会保留</p><button onclick="menu()">返回首页</button><button class="back" onclick="play()">继续战斗</button>')}
+function quitRun(){
+ panel('quit','<h2>放弃本局？</h2><p>放弃后无法继续这次战斗，已获得的金币会保留。</p><button class="saveRun" onclick="saveAndExit()">保存并退出</button><button class="back" onclick="menu()">不保存，返回首页</button><button class="back" onclick="showPause()">返回暂停菜单</button>')
+}
 pause.onclick=stop;onblur=()=>{if(mode=='play')stop()}
-function menu(){extreme=false;challenge=false;reset();panel('home',arrows()+wallet()+(retiredRefund?'<div class="refund">原法杖已下架，已退还 1,000 金币<button onclick="retiredRefund=false;menu()">知道了</button></div>':'')+dock()+'<small>0'+(world+1)+' / 04　'+realms[world]+' · '+['普通','进阶','困难','极限'][world]+'</small><h1>星镖突围</h1><div id=hero></div><p>'+['星镖侠','火角骑士','兔耳森灵','猫耳机械师'][world]+' · '+weaponName()+'<br>无尽和闯关首轮 50 只，每轮加 50，上限 250</p><div class="modes"><button onclick="start(false)">无尽模式<span>一直战斗到倒下</span></button><button onclick="start(true)">闯关模式<span>击败 5 位首领</span></button><button class="limitless" onclick="extremeMenu()">极限无尽模式<span>单武器 · 四境混战</span></button></div><p>拖动移动　/　WASD 或方向键</p>')}
+function menu(){resize();extreme=false;challenge=false;reset();panel('home',arrows()+wallet()+(retiredRefund?'<div class="refund">原法杖已下架，已退还 1,000 金币<button onclick="retiredRefund=false;menu()">知道了</button></div>':'')+dock()+'<small>0'+(world+1)+' / 04　'+realms[world]+' · '+['普通','进阶','困难','极限'][world]+'</small><h1>星镖突围</h1><div id=hero></div><p>'+['星镖侠','火角骑士','兔耳森灵','猫耳机械师'][world]+' · '+weaponName()+'<br>无尽和闯关首轮 50 只，每轮加 50，上限 250</p>'+resumeButton()+'<div class="modes"><button onclick="start(false)">无尽模式<span>一直战斗到倒下</span></button><button onclick="start(true)">闯关模式<span>击败 5 位首领</span></button><button class="limitless" onclick="extremeMenu()">极限无尽模式<span>单武器 · 四境混战</span></button></div><p>拖动移动　/　WASD 或方向键</p>')}
 menu()
+refreshRunButton()
+globalThis.addEventListener?.('pageshow',event=>{if(event.persisted)refreshRunButton()})
 const frostRadius=[0,0,48,76,104,140]
 const cards=[...active,
 ['霜','十击冰封','雪球命中减速，每 10 次命中冰冻 0.5 秒','frostSeal',5],
@@ -3921,7 +4094,7 @@ for(let i=0;i<3;i++){let w=30-i*6,h=-i*18;for(let j of [0,-7]){c.beginPath();c.m
 for(let i=0;i<5;i++)circle(Math.sin(i*4)*14,-i*10,3,['#ff5468','#ffdf65'][i%2]);star(0,-74,8,-1.57);c.restore()}
 function bar(x,y,w,h,f,color){box(x,y,w,h,'#10253d');if(f>0)box(x+2,y+2,(w-4)*Math.min(1,f),h-4,color)}
 function creature(e,t){
- const king=e.k==6, k=king?[13,11,10,14,12][bosses.indexOf(e.kind)]:e.k
+ const king=e.k==6, k=king?[13,11,10,14,12][bosses.findIndex(kind=>kind.name===e.kind.name)]:e.k
  const ink='#10233b',white='#fff9e9',gold='#ffd15b',red='#ff4458',mint='#4ae8c4'
  let shade=['#a94c24','#132847','#77bde5','#793b32','#a6b9dd','#685aad','','#44224f','#463589','#38216b','#723f42','#364763','#384e68','#8f183c','#4e175b'][k]
  let light=['#eb9948','#355985','#efffff','#cd7851','#f0f7ff','#bc9cfb','','#983866','#9064da','#8460ce','#ce7653','#8aa5c5','#8ca3ac','#f54a48','#c65387'][k]
@@ -4046,7 +4219,10 @@ if(alt())icons.unshift('weapon'+equipped());else if(extreme)icons.unshift(starte
 badgeRow(icons,H-57)
 label('Lv.'+level,36,H-28,15);bar(65,H-34,W-157,12,xp/need,'#5af1ce');label(xp+' / '+need,W-49,H-28,13)
 if(joy){let r=Math.max(1,Math.hypot(joy.dx,joy.dy)/36);circle(joy.x,joy.y,52,'#ffffff33');circle(joy.x+joy.dx/r,joy.y+joy.dy/r,20,'#ffffff99')}}
-function frame(ms){music();if(mode=='play')tick(Math.min(.04,(ms-last)/1000));last=ms;c.save();if(mode==='play'){
+function frame(ms){
+ if(!W||!H||ms-last>250)resize()
+ if(!W||!H){requestAnimationFrame(frame);return}
+ music();if(mode=='play')tick(Math.min(.04,(ms-last)/1000));last=ms;c.save();if(mode==='play'){
  let quake=raid?.fusing?arrival*12:fall&&raid?.defeated===bossCount&&!raid.purse?fall.t*15:10*arrival
  if(quake>0){c.translate(quake*Math.sin(ms*.086),quake*.82*Math.cos(ms*.069))}
 }draw(ms/1000);c.restore();requestAnimationFrame(frame)}requestAnimationFrame(frame)
